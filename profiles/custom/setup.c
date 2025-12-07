@@ -2,5 +2,5 @@
 #include "setup.h"
 
 void PROFILE_setup(void) {
-    UART_printf("Running from custom profile!\n");
+    UART_printf(MACRO_DEFINED_IN_CUSTOM_CONFIG);
 }

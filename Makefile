@@ -22,7 +22,7 @@ CFLAGS += -MMD -MP -MF"$(@:%.o=%.d)" -MT $@
 CFLAGS += -g3 -Os -ffunction-sections -fdata-sections
 CFLAGS += $(INCLUDE_DIRS)
 
-INCLUDE_DIRS += -I$(APP)
+INCLUDE_DIRS += -I$(PROFILES)/$(PROFILE) -I$(APP) 
 INCLUDE_DIRS += -I$(RTOS)/include -I$(RTOS_PORT)
 
 LDFLAGS += -T $(APP)/linker.ld
@@ -64,7 +64,7 @@ $(OUT)/%.o: %.c
 
 $(OUT_PROFILE)/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -I$(dir $<) -c $< -o $@
+	$(CC) $(CFLAGS) -c $< -o $@
 
 $(TARGET): $(OBJECTS_OUT)
 	$(LD) $(CFLAGS) $(LDFLAGS) $(OBJECTS_OUT) -o $(TARGET)

@@ -27,6 +27,8 @@
 #ifndef FREERTOS_CONFIG_H
 #define FREERTOS_CONFIG_H
 
+#include <CustomConfig.h>
+
 /*-----------------------------------------------------------
 * Application specific definitions.
 *
