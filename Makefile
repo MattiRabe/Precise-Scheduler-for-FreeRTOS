@@ -78,4 +78,10 @@ clean:
 run: $(TARGET)
 	qemu-system-arm -machine mps2-an385 -cpu cortex-m3 -kernel $(TARGET) -monitor none -nographic -serial stdio
 
-.PHONY: all clean run
+debug: $(TARGET)
+	python3 scripts/debug.py $(TARGET)
+
+graph: $(TARGET)
+	python3 scripts/graph.py $(TARGET)
+
+.PHONY: all clean run graph debug
