@@ -3785,6 +3785,53 @@ void vTaskInternalSetTimeOutState( TimeOut_t * const pxTimeOut ) PRIVILEGED_FUNC
 
 #endif /* #if ( ( portUSING_MPU_WRAPPERS == 1 ) && ( configUSE_MPU_WRAPPERS_V1 == 0 ) && ( configENABLE_ACCESS_CONTROL_LIST == 1 ) ) */
 
+
+
+/* ============== START ADDITIONAL PART ============== */
+
+/* Define HRT task */
+typedef struct xHRT_TASK
+{
+    const char* const pcName;
+    TaskFunction_t pxTaskCode;
+    void* pvParameters;
+    uint32_t ulSubframeId;
+    uint32_t ulStartTime;
+    uint32_t ulEndTime;
+} HRTTask_t;
+
+typedef HRTTask_t* HRTHandle_t;
+
+BaseType_t xTaskHRTCreate(
+                            TaskFunction_t pxTaskCode,
+                            const char* const pcName,
+                            void* pvParameters,
+                            HRTHandle_t* pxCreatedTask
+);
+
+/* Define SRT task */
+typedef struct xSRT_TASK
+{
+    const char* const pcName;
+    TaskFunction_t pxTaskCode;
+    void* pvParameters;
+    uint32_t ulSubframeId;
+} SRTTask_t;
+
+typedef SRTTask_t* SRTHandle_t;
+
+BaseType_t xTaskSRTCreate(
+                            TaskFunction_t pxTaskCode,
+                            const char* const pcName,
+                            void* pvParameters,
+                            SRTHandle_t* pxCreatedTask
+);
+
+
+/* ============== END ADDITIONAL PART ============== */
+
+
+
 /* *INDENT-OFF* */
 #ifdef __cplusplus
     }
