@@ -6,6 +6,20 @@
 
 #include "uart.h"
 
+
+static StaticTask_t xIdleTaskTCB;
+static StackType_t xIdleStack[ configMINIMAL_STACK_SIZE ];
+
+
+void vApplicationGetIdleTaskMemory(StaticTask_t **ppxIdleTaskTCBBuffer,
+                                   StackType_t **ppxIdleTaskStackBuffer,
+                                   uint32_t *pulIdleTaskStackSize ) 
+{
+    *ppxIdleTaskTCBBuffer = &xIdleTaskTCB;
+    *ppxIdleTaskStackBuffer = xIdleStack;
+    *pulIdleTaskStackSize = configMINIMAL_STACK_SIZE;
+}
+
 __attribute__((weak)) void PROFILE_setup(void) {}
 
 void main(void * _) {
