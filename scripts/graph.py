@@ -65,4 +65,4 @@ def plot_gantt_diagram(log, splits=1): # ChatGPT generated
     plt.show()
 
 if __name__ == "__main__":
-    plot_gantt_diagram(asyncio.run(capture_traces()), splits=4)
+    plot_gantt_diagram(asyncio.run(capture_traces()), splits=8)

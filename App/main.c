@@ -7,7 +7,7 @@
 #include "uart.h"
 #include "printf/printf.h"
 
-inline void putchar_(char c) {UART_putchar(c);}
+inline void putchar_(char c) { UART_putchar(c); }
 
 static StaticTask_t xIdleTaskTCB;
 static StackType_t xIdleStack[ configMINIMAL_STACK_SIZE ];
@@ -22,11 +22,13 @@ void vApplicationGetIdleTaskMemory(StaticTask_t **ppxIdleTaskTCBBuffer,
     *pulIdleTaskStackSize = configMINIMAL_STACK_SIZE;
 }
 
+
 __attribute__((weak)) void PROFILE_setup(void) {}
 
 void main(void * _) {
     UART_printf("Hello world!\n");
-    while (1) {}
+    
+    vTaskDelete(NULL);
 }
 
 void _start(void)
@@ -43,3 +45,4 @@ void _start(void)
 void SystemInit(void) {
     UART_init();
 }
+

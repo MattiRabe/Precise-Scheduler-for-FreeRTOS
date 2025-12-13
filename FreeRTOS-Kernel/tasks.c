@@ -486,7 +486,7 @@ HRTTask_t* prvHrtTaskInitialize(TaskFunction_t pxTaskCode,
                             uint32_t ulEndTime
                             ) {
     if (ulHrtIndex == configMAX_HRT_TASK_COUNT) return NULL;
-     HRTTask_t* pxCreatedTask = &axHrtMemoryPool[ulHrtIndex++];
+    HRTTask_t* pxCreatedTask = &axHrtMemoryPool[ulHrtIndex++];
 
     pxCreatedTask->pxTaskCode = pxTaskCode;
     pxCreatedTask->pvParameters = pvParameters;
@@ -494,12 +494,17 @@ HRTTask_t* prvHrtTaskInitialize(TaskFunction_t pxTaskCode,
     pxCreatedTask->ulEndTime = ulEndTime;
 
 
-     return pxCreatedTask;
+    return pxCreatedTask;
 }
 
-HRTTask_t* prvSrtTaskInitialize() {
+HRTTask_t* prvSrtTaskInitialize(TaskFunction_t pxTaskCode, void* pvParameters) {
     if (ulSrtIndex == configMAX_SRT_TASK_COUNT) return NULL;
-    return &axHrtMemoryPool[ulSrtIndex++];
+    HRTTask_t* pxCreatedTask = &axSrtMemoryPool[ulSrtIndex++];
+    pxCreatedTask->pxTaskCode = pxTaskCode;
+    pxCreatedTask->pvParameters = pvParameters;
+    pxCreatedTask->pxNext = NULL;
+
+    return pxCreatedTask;
 }
 
 /* Struct to iterate and insert sorted tasks inside subframes */

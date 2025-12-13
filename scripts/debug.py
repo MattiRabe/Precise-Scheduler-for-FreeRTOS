@@ -3,7 +3,7 @@ import asyncio
 import shutil
 
 if len(sys.argv) >= 2:
-    TARGET, DURATION = sys.argv[1], 40
+    TARGET, DURATION = sys.argv[1], 160
 
 def create_logger(process, reader):
     async def read_output_lines(process):
