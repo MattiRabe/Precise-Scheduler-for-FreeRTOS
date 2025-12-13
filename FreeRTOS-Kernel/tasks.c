@@ -497,9 +497,9 @@ HRTTask_t* prvHrtTaskInitialize(TaskFunction_t pxTaskCode,
     return pxCreatedTask;
 }
 
-HRTTask_t* prvSrtTaskInitialize(TaskFunction_t pxTaskCode, void* pvParameters) {
+SRTTask_t* prvSrtTaskInitialize(TaskFunction_t pxTaskCode, void* pvParameters) {
     if (ulSrtIndex == configMAX_SRT_TASK_COUNT) return NULL;
-    HRTTask_t* pxCreatedTask = &axSrtMemoryPool[ulSrtIndex++];
+    SRTTask_t* pxCreatedTask = &axSrtMemoryPool[ulSrtIndex++];
     pxCreatedTask->pxTaskCode = pxTaskCode;
     pxCreatedTask->pvParameters = pvParameters;
     pxCreatedTask->pxNext = NULL;
@@ -8985,14 +8985,7 @@ BaseType_t xTaskHRTCreate(
         /* Should be later updated to not initialize here the stack 
             Delete would not be necessary if we avoid adding to the ready queue
         */
-        vTaskDelete( xTaskCreateStatic(pxTaskCode,
-                          pcName,
-                          configHRT_TASKS_STACK_SIZE,
-                          pvParameters,
-                          configHRT_TASKS_PRIORITY,
-                          &axHrtStack[0],
-                          &pxCreatedTask->xTCB)
-        );
+        prvCreateStaticNoAddToReady(pcName, &pxCreatedTask->xTCB);
 
         *pxCreatedTaskReturn = pxCreatedTask;
         return pdTRUE;
@@ -9017,6 +9010,11 @@ BaseType_t xTaskHRTCreate(
     pxCreatedTask->pxNext = pxPreviousTask->pxNext;
     pxPreviousTask->pxNext = pxCreatedTask;
     xSubframe->ulHrtCount++;
+
+    prvCreateStaticNoAddToReady(pcName, &pxCreatedTask->xTCB);
+    *pxCreatedTaskReturn = pxCreatedTask;
+    
+    return pdTRUE;
     /* End inserting section */
 }
 

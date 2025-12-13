@@ -30,12 +30,13 @@ void main(void * _) {
     
     vTaskDelete(NULL);
 }
+extern TaskHandle_t pxCurrentTCB;
 
 void _start(void)
 {
     PROFILE_setup();
-
-    xTaskCreate(main, "main", 256, NULL, tskIDLE_PRIORITY + 1, NULL);
+    
+    xTaskCreate(main, "main", 256, NULL, tskIDLE_PRIORITY + 1, &pxCurrentTCB);
     
     vTaskStartScheduler();
 
