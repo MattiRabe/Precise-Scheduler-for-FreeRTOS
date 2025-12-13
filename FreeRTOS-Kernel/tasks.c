@@ -8906,6 +8906,8 @@ void vTaskResetState( void )
 }
 /*-----------------------------------------------------------*/
 
+/* ============== START ADDITIONAL PART :3 ============== */
+
 /* TaskHandle_t xTaskCreateStatic( TaskFunction_t pxTaskCode,
                                     const char * const pcName,
                                     const configSTACK_DEPTH_TYPE uxStackDepth,
@@ -8926,7 +8928,22 @@ void vTaskResetState( void )
 
 */
 
+void prvCreateStaticNoAddToReady(
+    const char *pcName,
+    StaticTask_t *pxTCBBuffer
+) {
+    TaskHandle_t xHandle = xTaskCreateStatic(
+        NULL,
+        pcName,
+        configHRT_TASKS_STACK_SIZE,
+        NULL,
+        configHRT_TASKS_PRIORITY,
+        &axSrtStack[0], // to fix later, we'll setup and initialize at runtime
+        pxTCBBuffer
+    );
 
+    vTaskDelete(xHandle);
+}
 
 BaseType_t xTaskHRTCreate(
 
@@ -8976,8 +8993,33 @@ BaseType_t xTaskHRTCreate(
     }
 
     /* End check section */
-    
-
-
-
 }
+
+BaseType_t xTaskSRTCreate(
+    TaskFunction_t pxTaskCode,
+    const char* const pcName,
+    void* pvParameters,
+    uint32_t ulSubframeId,
+    SRTHandle_t* pxCreatedTaskReturn
+) {
+    if (ulSubframeId >= configSUBFRAME_COUNT_PER_MAJOR) return pdFALSE;
+
+    Subframe_t* pxSubframe = &axMajorSubframes[ulSubframeId];
+    SRTHandle_t xCreatedTask = prvSrtTaskInitialize(pxTaskCode, pvParameters);
+    if (xCreatedTask == NULL) return pdFALSE;
+    
+    SRTHandle_t xLastSrtTask = pxSubframe->pxFirstSrtTask;
+    if (xLastSrtTask == NULL) {
+        pxSubframe->pxFirstSrtTask = xCreatedTask;
+    } else {
+        while (xLastSrtTask->pxNext) xLastSrtTask = xLastSrtTask->pxNext;
+        xLastSrtTask->pxNext = xCreatedTask;
+    }
+
+    prvCreateStaticNoAddToReady(pcName, &xCreatedTask->xTCB);
+    
+    if (pxCreatedTaskReturn) *pxCreatedTaskReturn = xCreatedTask;
+    return pdTRUE;
+}
+
+/* ================ END ADDITIONAL PART ================= */
