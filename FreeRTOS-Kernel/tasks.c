@@ -479,12 +479,24 @@ PRIVILEGED_DATA static uint32_t ulSrtIndex;
 PRIVILEGED_DATA static StackType_t axSrtStack[configSRT_TASKS_STACK_SIZE];
 PRIVILEGED_DATA static StackType_t axHrtStack[configHRT_TASKS_STACK_SIZE];
 
-HRTTask_t* prvHrtTaskAllocateMemory() {
+HRTTask_t* prvHrtTaskInitialize(TaskFunction_t pxTaskCode,
+                            void* pvParameters,
+                            uint32_t ulStartTime,
+                            uint32_t ulEndTime
+                            ) {
     if (ulHrtIndex == configMAX_HRT_TASK_COUNT) return NULL;
-    return &axHrtMemoryPool[ulHrtIndex++];
+     HRTTask_t* pxCreatedTask = &axHrtMemoryPool[ulHrtIndex++];
+
+    pxCreatedTask->pxTaskCode = pxTaskCode;
+    pxCreatedTask->pvParameters = pvParameters;
+    pxCreatedTask->ulStartTime = ulStartTime;
+    pxCreatedTask->ulEndTime = ulEndTime;
+
+
+     return pxCreatedTask;
 }
 
-HRTTask_t* prvSrtTaskAllocateMemory() {
+HRTTask_t* prvSrtTaskInitialize() {
     if (ulSrtIndex == configMAX_SRT_TASK_COUNT) return NULL;
     return &axHrtMemoryPool[ulSrtIndex++];
 }
@@ -8893,3 +8905,79 @@ void vTaskResetState( void )
     #endif /* #if ( configGENERATE_RUN_TIME_STATS == 1 ) */
 }
 /*-----------------------------------------------------------*/
+
+/* TaskHandle_t xTaskCreateStatic( TaskFunction_t pxTaskCode,
+                                    const char * const pcName,
+                                    const configSTACK_DEPTH_TYPE uxStackDepth,
+                                    void * const pvParameters,
+                                    UBaseType_t uxPriority,
+                                    StackType_t * const puxStackBuffer,
+                                    StaticTask_t * const pxTaskBuffer ) */
+
+
+/* typedef struct xSUBFRAME {
+    HRTTask_t * pxFirstHrtTask;
+    SRTTask_t * pxFirstSrtTask;
+
+    uint32_t ulHrtCount;
+    uint32_t ulSrtCount;
+} Subframe_t;
+ 
+
+*/
+
+
+
+BaseType_t xTaskHRTCreate(
+
+                            TaskFunction_t pxTaskCode,
+                            const char* const pcName,
+                            void* pvParameters,
+                            uint32_t ulSubframeId,
+                            uint32_t ulStartTime,
+                            uint32_t ulEndTime,
+                            HRTHandle_t* pxCreatedTaskReturn)
+ 
+{
+    Subframe_t* xSubframe = &(axMajorSubframes[ ulSubframeId ]);
+    /* step:
+    
+    1. prendo subframeid e devo: 
+       1.1   a quell indice entro e chiamo la funzione per inserire nella coda delle hrt l'hrt presente
+    
+    
+    
+    */
+
+    /* Start check section */
+    if( ulEndTime >  ulStartTime ) return pdFALSE;
+
+    if ( xSubframe->pxFirstHrtTask == NULL ){
+        HRTTask_t* pxCreatedTask = prvHrtTaskInitialize(pxTaskCode, pvParameters, ulStartTime, ulEndTime);
+        if(pxCreatedTask == NULL) return pdFALSE;
+
+        xSubframe->pxFirstHrtTask = pxCreatedTask;
+        xSubframe->ulHrtCount++;
+        
+        /* Should be later updated to not initialize here the stack 
+            Delete would not be necessary if we avoid adding to the ready queue
+        */
+        vTaskDelete( xTaskCreateStatic(pxTaskCode,
+                          pcName,
+                          configHRT_TASKS_STACK_SIZE,
+                          pvParameters,
+                          configHRT_TASKS_PRIORITY,
+                          &axHrtStack[0],
+                          &pxCreatedTask->xTCB)
+        );
+
+        *pxCreatedTaskReturn = pxCreatedTask;
+        return pdTRUE;
+    }
+
+    /* End check section */
+    
+
+
+
+}

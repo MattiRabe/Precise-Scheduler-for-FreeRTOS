@@ -5,3 +5,5 @@
 
 #define configSRT_TASKS_STACK_SIZE 512
 #define configHRT_TASKS_STACK_SIZE 256
+
+#define configHRT_TASKS_PRIORITY 7
