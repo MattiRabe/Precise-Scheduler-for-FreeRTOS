@@ -3816,6 +3816,8 @@ BaseType_t xTaskHRTCreate(
                             HRTHandle_t* pxCreatedTask
 );
 
+void vPrintMajorSubframes(void);
+
 /* Define SRT task */
 typedef struct xSRT_TASK
 {

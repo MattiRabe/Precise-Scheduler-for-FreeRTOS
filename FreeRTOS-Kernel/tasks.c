@@ -25,6 +25,7 @@
  * https://github.com/FreeRTOS
  *
  */
+#include "printf/printf.h"
 
 /* Standard includes. */
 #include <stdlib.h>
@@ -8956,25 +8957,25 @@ BaseType_t xTaskHRTCreate(
                             HRTHandle_t* pxCreatedTaskReturn)
  
 {
+    if( ulSubframeId >= configSUBFRAME_COUNT_PER_MAJOR ) return pdFALSE;
+
     Subframe_t* xSubframe = &(axMajorSubframes[ ulSubframeId ]);
-    /* step:
-    
-    1. prendo subframeid e devo: 
-       1.1   a quell indice entro e chiamo la funzione per inserire nella coda delle hrt l'hrt presente
-    
-    
-    
-    */
+    printf("Entrato in funzione \n");
+
+    //qua ci arriva 
 
     /* Start check section */
-    if( ulEndTime >  ulStartTime ) return pdFALSE;
-
+    if( ulEndTime <  ulStartTime ) return pdFALSE;
+    // qui ok
+    if( ulEndTime > configSUBFRAME_DURATION ) return pdFALSE;
+    //qui ok
     if ( xSubframe->pxFirstHrtTask == NULL ){
         HRTTask_t* pxCreatedTask = prvHrtTaskInitialize(pxTaskCode, pvParameters, ulStartTime, ulEndTime);
-        if(pxCreatedTask == NULL) return pdFALSE;
+        if( pxCreatedTask == NULL ) return pdFALSE;
 
         xSubframe->pxFirstHrtTask = pxCreatedTask;
         xSubframe->ulHrtCount++;
+        printf("Sono qui, count hrt = %u", xSubframe->ulHrtCount);
         
         /* Should be later updated to not initialize here the stack 
             Delete would not be necessary if we avoid adding to the ready queue
@@ -8992,34 +8993,72 @@ BaseType_t xTaskHRTCreate(
         return pdTRUE;
     }
 
-    /* End check section */
-}
-
-BaseType_t xTaskSRTCreate(
-    TaskFunction_t pxTaskCode,
-    const char* const pcName,
-    void* pvParameters,
-    uint32_t ulSubframeId,
-    SRTHandle_t* pxCreatedTaskReturn
-) {
-    if (ulSubframeId >= configSUBFRAME_COUNT_PER_MAJOR) return pdFALSE;
-
-    Subframe_t* pxSubframe = &axMajorSubframes[ulSubframeId];
-    SRTHandle_t xCreatedTask = prvSrtTaskInitialize(pxTaskCode, pvParameters);
-    if (xCreatedTask == NULL) return pdFALSE;
-    
-    SRTHandle_t xLastSrtTask = pxSubframe->pxFirstSrtTask;
-    if (xLastSrtTask == NULL) {
-        pxSubframe->pxFirstSrtTask = xCreatedTask;
-    } else {
-        while (xLastSrtTask->pxNext) xLastSrtTask = xLastSrtTask->pxNext;
-        xLastSrtTask->pxNext = xCreatedTask;
+    HRTTask_t* pxPreviousTask = xSubframe->pxFirstHrtTask;
+    while( pxPreviousTask->pxNext && pxPreviousTask->ulStartTime < ulStartTime ){
+        pxPreviousTask = pxPreviousTask->pxNext;
     }
+    // alla fine di sto while pxprevious = elemento prima di dove voglio inserire il mio nuovo elemento
+    if( pxPreviousTask->ulEndTime > ulStartTime ) return pdFALSE;
+   
+    if( pxPreviousTask->pxNext && pxPreviousTask->pxNext->ulStartTime < ulEndTime ) return pdFALSE;
 
-    prvCreateStaticNoAddToReady(pcName, &xCreatedTask->xTCB);
+    /* End check section */
+
+    /* Start inserting section */
     
-    if (pxCreatedTaskReturn) *pxCreatedTaskReturn = xCreatedTask;
-    return pdTRUE;
+    HRTTask_t* pxCreatedTask = prvHrtTaskInitialize(pxTaskCode, pvParameters, ulStartTime, ulEndTime);
+    if( pxCreatedTask == NULL ) return pdFALSE;
+    
+    pxCreatedTask->pxNext = pxPreviousTask->pxNext;
+    pxPreviousTask->pxNext = pxCreatedTask;
+    xSubframe->ulHrtCount++;
+    /* End inserting section */
 }
 
-/* ================ END ADDITIONAL PART ================= */
+void vPrintMajorSubframes(void)
+{
+    for (uint32_t i = 0; i < configSUBFRAME_COUNT_PER_MAJOR; i++)
+    {
+        Subframe_t *pxSubframe = &axMajorSubframes[i];
+
+        printf("=== Subframe %u ===\n", i);
+        printf("HRT count: %u\n", pxSubframe->ulHrtCount);
+        printf("SRT count: %u\n", pxSubframe->ulSrtCount);
+
+        /* ---- HRT TASKS ---- */
+        HRTTask_t *pxHrt = pxSubframe->pxFirstHrtTask;
+        uint32_t hrtIndex = 0;
+
+        while (pxHrt != NULL)
+        {
+            TaskHandle_t xHandle = (TaskHandle_t)&pxHrt->xTCB;
+
+            printf("  HRT[%lu]: %s | Start: %lu | End: %lu\n",
+                   hrtIndex,
+                   pcTaskGetName(xHandle),
+                   pxHrt->ulStartTime,
+                   pxHrt->ulEndTime);
+
+            pxHrt = pxHrt->pxNext;
+            hrtIndex++;
+        }
+
+        /* ---- SRT TASKS ---- */
+        SRTTask_t *pxSrt = pxSubframe->pxFirstSrtTask;
+        uint32_t srtIndex = 0;
+
+        while (pxSrt != NULL)
+        {
+            /* Stesso approccio: cast del TCB a TaskHandle_t per ottenere il nome */
+            TaskHandle_t xHandle = (TaskHandle_t)&pxSrt->xTCB;
+
+            printf("  SRT[%lu]: %s\n",
+                   (unsigned long)srtIndex,
+                   pcTaskGetName(xHandle));
+
+            pxSrt = pxSrt->pxNext;
+            srtIndex++;
+        }
+        printf("\n");
+    }
+}

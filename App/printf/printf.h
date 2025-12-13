@@ -94,6 +94,8 @@ ATTR_PRINTF((one_based_format_index), 0)
 #define PRINTF_VISIBILITY
 #endif
 
+#define printf printf_
+
 /**
  * Prints/send a single character to some opaque output entity
  *
