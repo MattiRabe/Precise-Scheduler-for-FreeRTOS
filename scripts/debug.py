@@ -1,5 +1,6 @@
 import sys
 import asyncio
+import shutil
 
 if len(sys.argv) >= 2:
     TARGET, DURATION = sys.argv[1], 40
@@ -15,9 +16,17 @@ def create_logger(process, reader):
     
     return asyncio.create_task(read_output_lines(process))
 
+
+def pick_gdb_executable() -> str:
+    # If debian -> gdb-multiarch, on Arch -> gdb
+    for exe in ("gdb-multiarch", "gdb"):
+        if shutil.which(exe):
+            return exe
+    raise FileNotFoundError("Neither 'gdb-multiarch' nor 'gdb' found in PATH")
+
 async def create_gdb_process(target, cpu_ticks_limit):
     return await asyncio.create_subprocess_exec(
-        "gdb-multiarch",
+        pick_gdb_executable(),
         target,
         "-batch",
         "-ex", "target remote :1234",

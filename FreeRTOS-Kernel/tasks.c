@@ -478,11 +478,7 @@ typedef struct xSUBFRAME {
     uint32_t ulSrtCount;
 } Subframe_t;
 
-
-
-
-
-
+PRIVILEGED_DATA static Subframe_t axMajorSubframes[configSUBFRAME_COUNT_PER_MAJOR];
 
 /* Lists for ready and blocked tasks. --------------------
  * xDelayedTaskList1 and xDelayedTaskList2 could be moved to function scope but

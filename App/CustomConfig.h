@@ -1,0 +1,1 @@
+#define configSUBFRAME_COUNT_PER_MAJOR  4
