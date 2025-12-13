@@ -8,3 +8,4 @@
 
 void UART_init(void);
 void UART_printf(const char *s);
+void UART_putchar(char s);

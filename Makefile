@@ -28,7 +28,6 @@ INCLUDE_DIRS += -I$(RTOS)/include -I$(RTOS_PORT)
 LDFLAGS += -T $(APP)/linker.ld
 LDFLAGS += -Xlinker --gc-sections
 LDFLAGS += -nostartfiles
-LDFLAGS += -specs=nano.specs -specs=nosys.specs
 
 ## FreeRTOS, App and profile C files
 
@@ -41,6 +40,7 @@ RTOS_OBJ := $(RTOS_SRC:%.c=%.o)
 
 APP_SRC += $(APP)/main.c
 APP_SRC += $(APP)/uart.c
+APP_SRC += $(APP)/printf/printf.c
 APP_OBJ := $(APP_SRC:%.c=%.o)
 
 PROFILE_SRC := $(if $(PROFILE),$(wildcard $(PROFILES)/$(PROFILE)/*.c))
