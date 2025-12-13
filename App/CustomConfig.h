@@ -1,1 +1,7 @@
 #define configSUBFRAME_COUNT_PER_MAJOR  4
+
+#define configMAX_HRT_TASK_COUNT 16
+#define configMAX_SRT_TASK_COUNT 16
+
+#define configSRT_TASKS_STACK_SIZE 512
+#define configHRT_TASKS_STACK_SIZE 256

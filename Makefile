@@ -84,4 +84,7 @@ debug: $(TARGET)
 graph: $(TARGET)
 	python3 scripts/graph.py $(TARGET)
 
+preprocessed_tasks:
+	$(CC) $(INCLUDE_DIRS) -E -P $(RTOS)/tasks.c > $(OUT)/tasks.c
+
 .PHONY: all clean run graph debug

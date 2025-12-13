@@ -468,6 +468,26 @@ typedef tskTCB TCB_t;
     #define pxCurrentTCB    xTaskGetCurrentTaskHandle()
 #endif
 
+/* ============== START ADDITIONAL PART :1 ============== */
+
+PRIVILEGED_DATA static HRTTask_t axHrtMemoryPool[configMAX_HRT_TASK_COUNT];
+PRIVILEGED_DATA static SRTTask_t axSrtMemoryPool[configMAX_SRT_TASK_COUNT];
+
+PRIVILEGED_DATA static uint32_t ulHrtIndex;
+PRIVILEGED_DATA static uint32_t ulSrtIndex;
+
+PRIVILEGED_DATA static StackType_t axSrtStack[configSRT_TASKS_STACK_SIZE];
+PRIVILEGED_DATA static StackType_t axHrtStack[configHRT_TASKS_STACK_SIZE];
+
+HRTTask_t* prvHrtTaskAllocateMemory() {
+    if (ulHrtIndex == configMAX_HRT_TASK_COUNT) return NULL;
+    return &axHrtMemoryPool[ulHrtIndex++];
+}
+
+HRTTask_t* prvSrtTaskAllocateMemory() {
+    if (ulSrtIndex == configMAX_SRT_TASK_COUNT) return NULL;
+    return &axHrtMemoryPool[ulSrtIndex++];
+}
 
 /* Struct to iterate and insert sorted tasks inside subframes */
 typedef struct xSUBFRAME {
@@ -479,6 +499,8 @@ typedef struct xSUBFRAME {
 } Subframe_t;
 
 PRIVILEGED_DATA static Subframe_t axMajorSubframes[configSUBFRAME_COUNT_PER_MAJOR];
+
+/* ============== FINISH ADDITIONAL PART ============== */
 
 /* Lists for ready and blocked tasks. --------------------
  * xDelayedTaskList1 and xDelayedTaskList2 could be moved to function scope but

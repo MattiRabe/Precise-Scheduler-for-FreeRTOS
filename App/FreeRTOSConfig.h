@@ -56,12 +56,12 @@
 #define configUSE_16_BIT_TICKS                   0
 #define configIDLE_SHOULD_YIELD                  0
 #define configUSE_CO_ROUTINES                    0
-#define configUSE_MUTEXES                        1
-#define configUSE_RECURSIVE_MUTEXES              1
+#define configUSE_MUTEXES                        0
+#define configUSE_RECURSIVE_MUTEXES              0
 #define configCHECK_FOR_STACK_OVERFLOW           0
 #define configUSE_MALLOC_FAILED_HOOK             0
-#define configUSE_QUEUE_SETS                     1
-#define configUSE_COUNTING_SEMAPHORES            1
+#define configUSE_QUEUE_SETS                     0
+#define configUSE_COUNTING_SEMAPHORES            0
 
 #define configMAX_PRIORITIES                     ( 9UL )
 #define configMAX_CO_ROUTINE_PRIORITIES          ( 2 )
@@ -74,7 +74,7 @@
 #define configTIMER_QUEUE_LENGTH                 20
 #define configTIMER_TASK_STACK_DEPTH             ( configMINIMAL_STACK_SIZE * 2 )
 
-#define configUSE_TASK_NOTIFICATIONS             1
+#define configUSE_TASK_NOTIFICATIONS             0
 #define configTASK_NOTIFICATION_ARRAY_ENTRIES    3
 
 /* Set the following definitions to 1 to include the API function, or zero
