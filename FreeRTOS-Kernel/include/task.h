@@ -3792,30 +3792,40 @@ void vTaskInternalSetTimeOutState( TimeOut_t * const pxTimeOut ) PRIVILEGED_FUNC
 /* Define HRT task */
 typedef struct xHRT_TASK
 {
-    const char* const pcName;
+    StaticTask_t xTCB; // to not require malloc or user to provide input for memory; 
+
     TaskFunction_t pxTaskCode;
     void* pvParameters;
-    uint32_t ulSubframeId;
     uint32_t ulStartTime;
     uint32_t ulEndTime;
+
+    struct xHRT_TASK* pxNext; // added to singly link list to next xHRT_TASK;
+    
 } HRTTask_t;
 
 typedef HRTTask_t* HRTHandle_t;
 
 BaseType_t xTaskHRTCreate(
+
                             TaskFunction_t pxTaskCode,
                             const char* const pcName,
                             void* pvParameters,
+                            uint32_t ulSubframeId,
+                            uint32_t ulStartTime,
+                            uint32_t ulEndTime,
                             HRTHandle_t* pxCreatedTask
 );
 
 /* Define SRT task */
 typedef struct xSRT_TASK
 {
-    const char* const pcName;
+    StaticTask_t xTCB; // to not require malloc or user to provide input for memory;
+
     TaskFunction_t pxTaskCode;
     void* pvParameters;
-    uint32_t ulSubframeId;
+
+    struct xSRT_TASK* pxNext; // same as before;        
+
 } SRTTask_t;
 
 typedef SRTTask_t* SRTHandle_t;
@@ -3824,8 +3834,15 @@ BaseType_t xTaskSRTCreate(
                             TaskFunction_t pxTaskCode,
                             const char* const pcName,
                             void* pvParameters,
+                            uint32_t ulSubframeId,
                             SRTHandle_t* pxCreatedTask
 );
+
+
+
+
+
+
 
 
 /* ============== END ADDITIONAL PART ============== */

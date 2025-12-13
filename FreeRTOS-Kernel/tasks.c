@@ -468,6 +468,22 @@ typedef tskTCB TCB_t;
     #define pxCurrentTCB    xTaskGetCurrentTaskHandle()
 #endif
 
+
+/* Struct to iterate and insert sorted tasks inside subframes */
+typedef struct xSUBFRAME {
+    HRTTask_t * pxFirstHrtTask;
+    SRTTask_t * pxFirstSrtTask;
+
+    uint32_t ulHrtCount;
+    uint32_t ulSrtCount;
+} Subframe_t;
+
+
+
+
+
+
+
 /* Lists for ready and blocked tasks. --------------------
  * xDelayedTaskList1 and xDelayedTaskList2 could be moved to function scope but
  * doing so breaks some kernel aware debuggers and debuggers that rely on removing
