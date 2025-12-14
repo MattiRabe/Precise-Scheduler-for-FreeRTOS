@@ -471,6 +471,13 @@ typedef tskTCB TCB_t;
 
 /* ============== START ADDITIONAL PART :1 ============== */
 
+void HRT_looping(void * _pvArgs) {
+    while (1) {}
+}
+
+PRIVILEGED_DATA static volatile HRTTask_t* pxNextHRT;
+PRIVILEGED_DATA static volatile HRTTask_t* pxCurrentHRT;
+
 PRIVILEGED_DATA static HRTTask_t axHrtMemoryPool[configMAX_HRT_TASK_COUNT];
 PRIVILEGED_DATA static SRTTask_t axSrtMemoryPool[configMAX_SRT_TASK_COUNT];
 
@@ -511,6 +518,7 @@ SRTTask_t* prvSrtTaskInitialize(TaskFunction_t pxTaskCode, void* pvParameters) {
 typedef struct xSUBFRAME {
     HRTTask_t * pxFirstHrtTask;
     SRTTask_t * pxFirstSrtTask;
+    SRTTask_t * pxLastSrtTask;
 
     uint32_t ulHrtCount;
     uint32_t ulSrtCount;
@@ -3744,6 +3752,24 @@ void vTaskStartScheduler( void )
 
     traceENTER_vTaskStartScheduler();
 
+    /* ============== START ADDITIONAL PART :4 ============== */
+    
+    Subframe_t* pxFirstSubframe = &axMajorSubframes[0];
+    pxNextHRT = pxFirstSubframe->pxFirstHrtTask;
+
+    if (pxNextHRT && pxNextHRT->ulStartTime == 0) {
+        pxCurrentHRT = pxNextHRT;
+        pxNextHRT = pxCurrentHRT->pxNext;
+        // todo: pxCurrentTCB should be updated more carefully here:
+        // - check we're not replacing a higher priority task
+        // - initialize the stack (right now runs function from last task)
+        // - actually add the task to the ready queue (at the end?)
+        pxCurrentTCB = &pxCurrentHRT->xTCB;
+    }
+
+    /* ================ END ADDITIONAL PART ================= */
+
+
     #if ( configUSE_CORE_AFFINITY == 1 ) && ( configNUMBER_OF_CORES > 1 )
     {
         /* Sanity check that the UBaseType_t must have greater than or equal to
@@ -5016,6 +5042,49 @@ BaseType_t xTaskIncrementTick( void )
             vApplicationTickHook();
         }
         #endif
+    }
+    
+    /* ============== START ADDITIONAL PART :2 ============== */
+
+    TickType_t xSubframeTick = xTickCount % configSUBFRAME_DURATION;
+    TickType_t xSubframeNumber = (xTickCount / configSUBFRAME_DURATION) % configSUBFRAME_COUNT_PER_MAJOR;
+
+    TickType_t xSubframeTick10 = xTickCount % configSUBFRAME_DURATION;
+    if (xSubframeTick10 == 0) xSubframeTick10 = configSUBFRAME_DURATION;
+
+    // printf("Subframe number: %lu %lu\n", xTickCount, xSubframeNumber);
+
+    Subframe_t * pxSubframe = &axMajorSubframes[xSubframeNumber];
+
+    if (pxCurrentHRT && xSubframeTick10 >= pxCurrentHRT->ulEndTime) {
+        // vTaskDelete might not be totally safe from outside a task, also
+        // right now we could be deleting a task which was already deleted,
+        // we need a better way to check this and count deadline misses.
+        vTaskDelete(&pxCurrentHRT->xTCB); 
+        pxCurrentHRT = NULL;
+    }
+
+    if (xSubframeTick == 0) {
+        // issue: there is no systick just after the scheduler starts
+        // vTaskStartScheduler was quickly patched to setup pxNextHRT.
+        pxNextHRT = pxSubframe->pxFirstHrtTask;
+    }
+
+    if (pxNextHRT && xSubframeTick >= pxNextHRT->ulStartTime) {
+        TaskHandle_t xNextHrtTCB = &pxNextHRT->xTCB;
+
+        // The following code was adapted from task creation to reset tasks each round.
+        // This will always be done before launching a task, initializing task stacks
+        // on creation should be avoided, currently it just overwrites the same stack.
+        xNextHrtTCB->pxStack = &axHrtStack[0];
+        xNextHrtTCB->pxTopOfStack = &xNextHrtTCB->pxStack[ configHRT_TASKS_STACK_SIZE - ( StackType_t ) 1 ];
+        xNextHrtTCB->pxTopOfStack = ( StackType_t * ) ( ( ( uint32_t ) xNextHrtTCB->pxTopOfStack ) & ( ~( ( uint32_t ) ( 0x0007 ) ) ) );
+    
+        xNextHrtTCB->pxTopOfStack = pxPortInitialiseStack(xNextHrtTCB->pxTopOfStack, HRT_looping, ((void *)0));
+        
+        pxCurrentHRT = pxNextHRT; // should consider moving inside the "add" critical section
+        pxNextHRT = pxNextHRT->pxNext;
+        prvAddNewTaskToReadyList(xNextHrtTCB);
     }
 
     traceRETURN_xTaskIncrementTick( xSwitchRequired );
@@ -8951,6 +9020,33 @@ void prvCreateStaticNoAddToReady(
     vTaskDelete(xHandle);
 }
 
+BaseType_t xTaskSRTCreate(
+    TaskFunction_t pxTaskCode,
+    const char* const pcName,
+    void* pvParameters,
+    uint32_t ulSubframeId,
+    SRTHandle_t* pxCreatedTaskReturn
+) {
+    if (ulSubframeId >= configSUBFRAME_COUNT_PER_MAJOR) return pdFALSE;
+
+    Subframe_t* pxSubframe = &axMajorSubframes[ulSubframeId];
+    SRTHandle_t xCreatedTask = prvSrtTaskInitialize(pxTaskCode, pvParameters);
+    if (xCreatedTask == NULL) return pdFALSE;
+    
+    if (pxSubframe->pxFirstSrtTask == NULL) {
+        pxSubframe->pxFirstSrtTask = xCreatedTask;
+    } else {
+        pxSubframe->pxLastSrtTask->pxNext = xCreatedTask;
+    }
+
+    pxSubframe->pxLastSrtTask = xCreatedTask;
+    prvCreateStaticNoAddToReady(pcName, &xCreatedTask->xTCB);
+    pxSubframe->ulSrtCount++;
+    
+    if (pxCreatedTaskReturn) *pxCreatedTaskReturn = xCreatedTask;
+    return pdTRUE;
+}
+
 BaseType_t xTaskHRTCreate(
 
                             TaskFunction_t pxTaskCode,
@@ -9065,3 +9161,4 @@ void vPrintMajorSubframes(void)
         printf("\n");
     }
 }
+
