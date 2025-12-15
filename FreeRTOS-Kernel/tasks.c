@@ -492,7 +492,9 @@ HRTTask_t* prvHrtTaskInitialize(TaskFunction_t pxTaskCode,
                             uint32_t ulStartTime,
                             uint32_t ulEndTime
                             ) {
-    if (ulHrtIndex == configMAX_HRT_TASK_COUNT) return NULL;
+    if (ulHrtIndex == configMAX_HRT_TASK_COUNT)
+        return NULL;
+    
     HRTTask_t* pxCreatedTask = &axHrtMemoryPool[ulHrtIndex++];
 
     pxCreatedTask->pxTaskCode = pxTaskCode;
@@ -526,7 +528,7 @@ typedef struct xSUBFRAME {
 
 PRIVILEGED_DATA static Subframe_t axMajorSubframes[configSUBFRAME_COUNT_PER_MAJOR];
 
-/* ============== FINISH ADDITIONAL PART ============== */
+/* ============== END ADDITIONAL PART ============== */
 
 /* Lists for ready and blocked tasks. --------------------
  * xDelayedTaskList1 and xDelayedTaskList2 could be moved to function scope but
@@ -8981,7 +8983,9 @@ void vTaskResetState( void )
 }
 /*-----------------------------------------------------------*/
 
+
 /* ============== START ADDITIONAL PART :3 ============== */
+
 
 /* TaskHandle_t xTaskCreateStatic( TaskFunction_t pxTaskCode,
                                     const char * const pcName,
@@ -9034,12 +9038,12 @@ BaseType_t xTaskSRTCreate(
     if (xCreatedTask == NULL) return pdFALSE;
     
     if (pxSubframe->pxFirstSrtTask == NULL) {
-        pxSubframe->pxFirstSrtTask = xCreatedTask;
+        pxSubframe->pxFirstSrtTask = xCreatedTask;          // first insertion in the list
     } else {
-        pxSubframe->pxLastSrtTask->pxNext = xCreatedTask;
+        pxSubframe->pxLastSrtTask->pxNext = xCreatedTask;   // insertion at the tail of the list
     }
 
-    pxSubframe->pxLastSrtTask = xCreatedTask;
+    pxSubframe->pxLastSrtTask = xCreatedTask;               // update the tail of the list
     prvCreateStaticNoAddToReady(pcName, &xCreatedTask->xTCB);
     pxSubframe->ulSrtCount++;
     
@@ -9162,3 +9166,5 @@ void vPrintMajorSubframes(void)
     }
 }
 
+
+/* ============== END ADDITIONAL PART :3 ============== */

@@ -3792,14 +3792,14 @@ void vTaskInternalSetTimeOutState( TimeOut_t * const pxTimeOut ) PRIVILEGED_FUNC
 /* Define HRT task */
 typedef struct xHRT_TASK
 {
-    StaticTask_t xTCB; // to not require malloc or user to provide input for memory; 
+    StaticTask_t xTCB;          // to not require malloc or the user to provide input for memory allocation
 
     TaskFunction_t pxTaskCode;
     void* pvParameters;
     uint32_t ulStartTime;
     uint32_t ulEndTime;
 
-    struct xHRT_TASK* pxNext; // added to singly link list to next xHRT_TASK;
+    struct xHRT_TASK* pxNext;   // added to singly linked list to next xHRT_TASK
     
 } HRTTask_t;
 
@@ -3816,17 +3816,16 @@ BaseType_t xTaskHRTCreate(
                             HRTHandle_t* pxCreatedTask
 );
 
-void vPrintMajorSubframes(void);
 
 /* Define SRT task */
 typedef struct xSRT_TASK
 {
-    StaticTask_t xTCB; // to not require malloc or user to provide input for memory;
+    StaticTask_t xTCB;          // to not require malloc or the user to provide input for memory allocation
 
     TaskFunction_t pxTaskCode;
     void* pvParameters;
 
-    struct xSRT_TASK* pxNext; // same as before;        
+    struct xSRT_TASK* pxNext;   // added to singly linked list to next xSRT_TASK
 
 } SRTTask_t;
 
@@ -3841,8 +3840,9 @@ BaseType_t xTaskSRTCreate(
 );
 
 
+/* Define function prototypes */
 
-
+void vPrintMajorSubframes(void);
 
 
 
