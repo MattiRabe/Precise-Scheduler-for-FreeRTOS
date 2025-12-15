@@ -501,7 +501,7 @@ HRTTask_t* prvHrtTaskInitialize(TaskFunction_t pxTaskCode,
     pxCreatedTask->pvParameters = pvParameters;
     pxCreatedTask->ulStartTime = ulStartTime;
     pxCreatedTask->ulEndTime = ulEndTime;
-
+    pxCreatedTask->pxNext = NULL;
 
     return pxCreatedTask;
 }
