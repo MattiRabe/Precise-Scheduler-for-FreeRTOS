@@ -9063,59 +9063,38 @@ BaseType_t xTaskHRTCreate(
  
 {
     if( ulSubframeId >= configSUBFRAME_COUNT_PER_MAJOR ) return pdFALSE;
-
     Subframe_t* xSubframe = &(axMajorSubframes[ ulSubframeId ]);
-    printf("Entrato in funzione \n");
 
-    //qua ci arriva 
-
-    /* Start check section */
     if( ulEndTime <  ulStartTime ) return pdFALSE;
-    // qui ok
     if( ulEndTime > configSUBFRAME_DURATION ) return pdFALSE;
-    //qui ok
-    if ( xSubframe->pxFirstHrtTask == NULL ){
-        HRTTask_t* pxCreatedTask = prvHrtTaskInitialize(pxTaskCode, pvParameters, ulStartTime, ulEndTime);
-        if( pxCreatedTask == NULL ) return pdFALSE;
 
-        xSubframe->pxFirstHrtTask = pxCreatedTask;
-        xSubframe->ulHrtCount++;
-        printf("Sono qui, count hrt = %u", xSubframe->ulHrtCount);
-        
-        /* Should be later updated to not initialize here the stack 
-            Delete would not be necessary if we avoid adding to the ready queue
-        */
-        prvCreateStaticNoAddToReady(pcName, &pxCreatedTask->xTCB);
-
-        *pxCreatedTaskReturn = pxCreatedTask;
-        return pdTRUE;
+    HRTTask_t* pxPreviousTask = NULL;
+    if( xSubframe->pxFirstHrtTask && xSubframe->pxFirstHrtTask->ulEndTime <= ulStartTime ) {
+        pxPreviousTask = xSubframe->pxFirstHrtTask;
+        while( pxPreviousTask->pxNext && pxPreviousTask->pxNext->ulEndTime <= ulStartTime ){
+            pxPreviousTask = pxPreviousTask->pxNext;
+        }
+        if( pxPreviousTask->pxNext && pxPreviousTask->pxNext->ulStartTime < ulEndTime ) return pdFALSE;
     }
-
-    HRTTask_t* pxPreviousTask = xSubframe->pxFirstHrtTask;
-    while( pxPreviousTask->pxNext && pxPreviousTask->ulStartTime < ulStartTime ){
-        pxPreviousTask = pxPreviousTask->pxNext;
-    }
-    // alla fine di sto while pxprevious = elemento prima di dove voglio inserire il mio nuovo elemento
-    if( pxPreviousTask->ulEndTime > ulStartTime ) return pdFALSE;
-   
-    if( pxPreviousTask->pxNext && pxPreviousTask->pxNext->ulStartTime < ulEndTime ) return pdFALSE;
-
     /* End check section */
 
     /* Start inserting section */
-    
     HRTTask_t* pxCreatedTask = prvHrtTaskInitialize(pxTaskCode, pvParameters, ulStartTime, ulEndTime);
     if( pxCreatedTask == NULL ) return pdFALSE;
-    
-    pxCreatedTask->pxNext = pxPreviousTask->pxNext;
-    pxPreviousTask->pxNext = pxCreatedTask;
-    xSubframe->ulHrtCount++;
 
-    prvCreateStaticNoAddToReady(pcName, &pxCreatedTask->xTCB);
-    *pxCreatedTaskReturn = pxCreatedTask;
+    if (pxPreviousTask) {
+        pxCreatedTask->pxNext = pxPreviousTask->pxNext;     // insert after pxPreviousTask
+        pxPreviousTask->pxNext = pxCreatedTask;
+    } else {
+        pxCreatedTask->pxNext = xSubframe->pxFirstHrtTask;  // insert as first
+        xSubframe->pxFirstHrtTask = pxCreatedTask;
+    }
     
+    prvCreateStaticNoAddToReady(pcName, &pxCreatedTask->xTCB);
+    xSubframe->ulHrtCount++;
+    
+    if (pxCreatedTaskReturn) *pxCreatedTaskReturn = pxCreatedTask;
     return pdTRUE;
-    /* End inserting section */
 }
 
 void vPrintMajorSubframes(void)
