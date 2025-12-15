@@ -3766,7 +3766,7 @@ void vTaskStartScheduler( void )
         // - check we're not replacing a higher priority task
         // - initialize the stack (right now runs function from last task)
         // - actually add the task to the ready queue (at the end?)
-        pxCurrentTCB = &pxCurrentHRT->xTCB;
+        pxCurrentTCB = (TCB_t *)&pxCurrentHRT->xTCB;
     }
 
     /* ================ END ADDITIONAL PART ================= */
@@ -5062,7 +5062,7 @@ BaseType_t xTaskIncrementTick( void )
         // vTaskDelete might not be totally safe from outside a task, also
         // right now we could be deleting a task which was already deleted,
         // we need a better way to check this and count deadline misses.
-        vTaskDelete(&pxCurrentHRT->xTCB); 
+        vTaskDelete((TaskHandle_t)&pxCurrentHRT->xTCB);
         pxCurrentHRT = NULL;
     }
 
@@ -5073,7 +5073,7 @@ BaseType_t xTaskIncrementTick( void )
     }
 
     if (pxNextHRT && xSubframeTick >= pxNextHRT->ulStartTime) {
-        TaskHandle_t xNextHrtTCB = &pxNextHRT->xTCB;
+        TaskHandle_t xNextHrtTCB = (TaskHandle_t) &pxNextHRT->xTCB;
 
         // The following code was adapted from task creation to reset tasks each round.
         // This will always be done before launching a task, initializing task stacks

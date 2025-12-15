@@ -14,7 +14,7 @@ HRTHandle_t xHrtTask5;
 void other(void * _) {
     UART_printf("Hello from other task!\n");
 
-    while (1) {}
+    while(1){}
 }
 
 void loop(void * _) {
@@ -27,16 +27,16 @@ void PROFILE_setup(void) {
 
     /* Subframe 0 */
     ret=xTaskHRTCreate(
-        loop,      /* pxTaskCode */
+        loop,                    /* pxTaskCode */
         "HRT_Sensor",            /* pcName */
         NULL,                    /* pvParameters */
         1,                       /* ulSubframeId */
         8,                       /* ulStartTime */
-        10,                       /* ulEndTime */
+        10,                      /* ulEndTime */
         &xHrtTask1               /* pxCreatedTask */
     );
 
-    if (ret==pdTRUE) { printf("\n%s  | Successfully Scheduled", pcTaskGetName(xHrtTask1));
+    if (ret==pdTRUE) { printf("\n%s  | Successfully Scheduled", pcTaskGetName((TaskHandle_t)xHrtTask1));
     } else { printf("\nHRT_Sensor  | Scheduling failed");
     }
 
@@ -50,8 +50,8 @@ void PROFILE_setup(void) {
         &xHrtTask2
     );
 
-    if (ret==pdTRUE) { printf("\n%s  | Successfully Scheduled", pcTaskGetName(xHrtTask2));
-    } else { printf("\nHRT_Control | Scheduling failed", pcTaskGetName(xHrtTask2));
+    if (ret==pdTRUE) { printf("\n%s  | Successfully Scheduled", pcTaskGetName((TaskHandle_t)xHrtTask2));
+    } else { printf("\nHRT_Control | Scheduling failed", pcTaskGetName((TaskHandle_t)xHrtTask2));
     }
 
     ret=xTaskHRTCreate(
@@ -64,8 +64,8 @@ void PROFILE_setup(void) {
         &xHrtTask3
     );
 
-    if (ret==pdTRUE) { printf("\n%s  | Successfully Scheduled", pcTaskGetName(xHrtTask3));
-    } else { printf("\nHRT_Actuator  | Scheduling failed", pcTaskGetName(xHrtTask3));
+    if (ret==pdTRUE) { printf("\n%s  | Successfully Scheduled", pcTaskGetName((TaskHandle_t)xHrtTask3));
+    } else { printf("\nHRT_Actuator  | Scheduling failed", pcTaskGetName((TaskHandle_t)xHrtTask3));
     }
 
     /* Subframe 1 */
@@ -79,8 +79,8 @@ void PROFILE_setup(void) {
         &xHrtTask4
     );
 
-    if (ret==pdTRUE) { printf("\n%s  | Successfully Scheduled", pcTaskGetName(xHrtTask4));
-    } else { printf("\nHRT_Estimation  | Scheduling failed", pcTaskGetName(xHrtTask4));
+    if (ret==pdTRUE) { printf("\n%s  | Successfully Scheduled", pcTaskGetName((TaskHandle_t)xHrtTask4));
+    } else { printf("\nHRT_Estimation  | Scheduling failed", pcTaskGetName((TaskHandle_t)xHrtTask4));
     }
 
     ret=xTaskHRTCreate(
@@ -93,8 +93,8 @@ void PROFILE_setup(void) {
         &xHrtTask5
     );
 
-    if (ret==pdTRUE) { printf("\n%s  | Successfully Scheduled", pcTaskGetName(xHrtTask5));
-    } else { printf("\nHRT_Safety  | Scheduling failed", pcTaskGetName(xHrtTask5));
+    if (ret==pdTRUE) { printf("\n%s  | Successfully Scheduled", pcTaskGetName((TaskHandle_t)xHrtTask5));
+    } else { printf("\nHRT_Safety  | Scheduling failed", pcTaskGetName((TaskHandle_t)xHrtTask5));
     }
 
     vPrintMajorSubframes();
