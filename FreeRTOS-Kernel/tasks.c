@@ -9103,7 +9103,7 @@ void vPrintMajorSubframes(void)
     {
         Subframe_t *pxSubframe = &axMajorSubframes[i];
 
-        printf("=== Subframe %u ===\n", i);
+        printf("\n=== Subframe %u ===\n", i);
         printf("HRT count: %u\n", pxSubframe->ulHrtCount);
         printf("SRT count: %u\n", pxSubframe->ulSrtCount);
 
