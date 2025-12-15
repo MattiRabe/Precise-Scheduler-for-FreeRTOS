@@ -9065,7 +9065,7 @@ BaseType_t xTaskHRTCreate(
     if( ulSubframeId >= configSUBFRAME_COUNT_PER_MAJOR ) return pdFALSE;
     Subframe_t* xSubframe = &(axMajorSubframes[ ulSubframeId ]);
 
-    if( ulEndTime <  ulStartTime ) return pdFALSE;
+    if( ulEndTime <= ulStartTime ) return pdFALSE;
     if( ulEndTime > configSUBFRAME_DURATION ) return pdFALSE;
 
     HRTTask_t* pxPreviousTask = NULL;
@@ -9074,22 +9074,22 @@ BaseType_t xTaskHRTCreate(
         while( pxPreviousTask->pxNext && pxPreviousTask->pxNext->ulEndTime <= ulStartTime ){
             pxPreviousTask = pxPreviousTask->pxNext;
         }
-        if( pxPreviousTask->pxNext && pxPreviousTask->pxNext->ulStartTime < ulEndTime ) return pdFALSE;
     }
-    /* End check section */
+
+    HRTTask_t* pxFollowingTask = pxPreviousTask ? pxPreviousTask->pxNext : xSubframe->pxFirstHrtTask;
+    if( pxFollowingTask && pxFollowingTask->ulStartTime < ulEndTime ) return pdFALSE;
 
     /* Start inserting section */
     HRTTask_t* pxCreatedTask = prvHrtTaskInitialize(pxTaskCode, pvParameters, ulStartTime, ulEndTime);
     if( pxCreatedTask == NULL ) return pdFALSE;
 
     if (pxPreviousTask) {
-        pxCreatedTask->pxNext = pxPreviousTask->pxNext;     // insert after pxPreviousTask
-        pxPreviousTask->pxNext = pxCreatedTask;
+        pxPreviousTask->pxNext = pxCreatedTask;      // insert after pxPreviousTask
     } else {
-        pxCreatedTask->pxNext = xSubframe->pxFirstHrtTask;  // insert as first
-        xSubframe->pxFirstHrtTask = pxCreatedTask;
+        xSubframe->pxFirstHrtTask = pxCreatedTask;   // insert in first position
     }
     
+    pxCreatedTask->pxNext = pxFollowingTask;
     prvCreateStaticNoAddToReady(pcName, &pxCreatedTask->xTCB);
     xSubframe->ulHrtCount++;
     
