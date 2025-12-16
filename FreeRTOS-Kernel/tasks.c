@@ -1407,7 +1407,7 @@ static void prvAddNewTaskToReadyList( TCB_t * pxNewTCB ) PRIVILEGED_FUNCTION;
 
         if( pxNewTCB != NULL )
         {
-           /* #if ( ( configNUMBER_OF_CORES > 1 ) && ( configUSE_CORE_AFFINITY == 1 ) )
+            #if ( ( configNUMBER_OF_CORES > 1 ) && ( configUSE_CORE_AFFINITY == 1 ) )
             {
                  //Set the task's affinity before scheduling it. 
                 pxNewTCB->uxCoreAffinityMask = configTASK_DEFAULT_CORE_AFFINITY;
@@ -1419,7 +1419,7 @@ static void prvAddNewTaskToReadyList( TCB_t * pxNewTCB ) PRIVILEGED_FUNCTION;
         else
         {
             mtCOVERAGE_TEST_MARKER();
-        */
+        
             
             //task not created
             return NULL;
@@ -3770,7 +3770,7 @@ void vTaskStartScheduler( void )
         // - check we're not replacing a higher priority task
         // - initialize the stack (right now runs function from last task)
         // - actually add the task to the ready queue (at the end?)
-        pxCurrentTCB = (TCB_t *)&pxCurrentHRT->xTCB;
+        pxCurrentTCB = (TaskHandle_t) pxCurrentHRT;
     }
 
     /* ================ END ADDITIONAL PART ================= */
@@ -9013,21 +9013,17 @@ void vTaskResetState( void )
 
 void prvCreateStaticNoAddToReady(
     const char *pcName,
-    StaticTask_t *pxTCBBuffer
+    TCB_t* pxTCB
 ) {
-    TaskHandle_t xHandle = xTaskCreateStatic(
-        NULL,
-        pcName,
-        configHRT_TASKS_STACK_SIZE,
-        NULL,
-        configHRT_TASKS_PRIORITY,
-        &axSrtStack[0], // to fix later, we'll setup and initialize at runtime
-        pxTCBBuffer
-    );
+    // xTaskCreateStatic -> prvCreateStaticTask -> prvInitialiseNewTask
+    // - xTaskCreateStatic performs add to ready queue
+    // - prvCreateStaticTask (weirdly) sets the pxStack inside the TCB 
+    // - prvInitialiseNewTask still performs useless stack initialisation
 
-    //vTaskDelete(xHandle);
+    pxTCB->pxStack = ( StackType_t * ) &axSrtStack[0]; // still setting all to SRT stack
+    pxTCB->ucStaticallyAllocated = tskSTATICALLY_ALLOCATED_STACK_AND_TCB;
+    prvInitialiseNewTask(NULL, pcName, configHRT_TASKS_STACK_SIZE, NULL, configHRT_TASKS_PRIORITY, NULL, pxTCB, NULL);
 }
-
 
 BaseType_t xTaskSRTCreate(
     TaskFunction_t pxTaskCode,
