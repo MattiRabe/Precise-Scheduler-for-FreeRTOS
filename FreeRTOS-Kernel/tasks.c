@@ -1407,9 +1407,9 @@ static void prvAddNewTaskToReadyList( TCB_t * pxNewTCB ) PRIVILEGED_FUNCTION;
 
         if( pxNewTCB != NULL )
         {
-            #if ( ( configNUMBER_OF_CORES > 1 ) && ( configUSE_CORE_AFFINITY == 1 ) )
+           /* #if ( ( configNUMBER_OF_CORES > 1 ) && ( configUSE_CORE_AFFINITY == 1 ) )
             {
-                /* Set the task's affinity before scheduling it. */
+                 //Set the task's affinity before scheduling it. 
                 pxNewTCB->uxCoreAffinityMask = configTASK_DEFAULT_CORE_AFFINITY;
             }
             #endif
@@ -1419,6 +1419,10 @@ static void prvAddNewTaskToReadyList( TCB_t * pxNewTCB ) PRIVILEGED_FUNCTION;
         else
         {
             mtCOVERAGE_TEST_MARKER();
+        */
+            
+            //task not created
+            return NULL;
         }
 
         traceRETURN_xTaskCreateStatic( xReturn );
@@ -9021,8 +9025,9 @@ void prvCreateStaticNoAddToReady(
         pxTCBBuffer
     );
 
-    vTaskDelete(xHandle);
+    //vTaskDelete(xHandle);
 }
+
 
 BaseType_t xTaskSRTCreate(
     TaskFunction_t pxTaskCode,
