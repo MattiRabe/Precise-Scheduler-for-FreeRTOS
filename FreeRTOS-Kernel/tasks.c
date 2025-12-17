@@ -478,8 +478,16 @@ void HRT_looping(void * _pvArgs) {
 PRIVILEGED_DATA static volatile HRTTask_t* pxNextHRT;
 PRIVILEGED_DATA static volatile HRTTask_t* pxCurrentHRT;
 
-PRIVILEGED_DATA static HRTTask_t axHrtMemoryPool[configMAX_HRT_TASK_COUNT];
-PRIVILEGED_DATA static SRTTask_t axSrtMemoryPool[configMAX_SRT_TASK_COUNT];
+#ifndef configSTATIC_HRT_TASK_COUNT
+#define configSTATIC_HRT_TASK_COUNT 0
+#endif
+
+#ifndef configSTATIC_SRT_TASK_COUNT
+#define configSTATIC_SRT_TASK_COUNT 0
+#endif
+
+PRIVILEGED_DATA static HRTTask_t axHrtMemoryPool[configSTATIC_HRT_TASK_COUNT];
+PRIVILEGED_DATA static SRTTask_t axSrtMemoryPool[configSTATIC_SRT_TASK_COUNT];
 
 PRIVILEGED_DATA static uint32_t ulHrtIndex;
 PRIVILEGED_DATA static uint32_t ulSrtIndex;
@@ -487,33 +495,49 @@ PRIVILEGED_DATA static uint32_t ulSrtIndex;
 PRIVILEGED_DATA static StackType_t axSrtStack[configSRT_TASKS_STACK_SIZE];
 PRIVILEGED_DATA static StackType_t axHrtStack[configHRT_TASKS_STACK_SIZE];
 
-HRTTask_t* prvHrtTaskInitialize(TaskFunction_t pxTaskCode,
-                            void* pvParameters,
-                            uint32_t ulStartTime,
-                            uint32_t ulEndTime
-                            ) {
-    if (ulHrtIndex == configMAX_HRT_TASK_COUNT)
+HRTTask_t* prvHrtTaskMalloc() {
+    if (ulHrtIndex < configSTATIC_HRT_TASK_COUNT) {
+        return &axHrtMemoryPool[ulHrtIndex++];
+    } else {
+    #if configSUPPORT_DYNAMIC_ALLOCATION
+        return pvPortMalloc(sizeof(HRTTask_t));
+    #else
         return NULL;
-    
-    HRTTask_t* pxCreatedTask = &axHrtMemoryPool[ulHrtIndex++];
+    #endif
+    }
+}
 
+void prvHrtTaskInitialize(
+    HRTTask_t* pxCreatedTask,
+    TaskFunction_t pxTaskCode, void* pvParameters,
+    uint32_t ulStartTime, uint32_t ulEndTime
+) {
     pxCreatedTask->pxTaskCode = pxTaskCode;
     pxCreatedTask->pvParameters = pvParameters;
     pxCreatedTask->ulStartTime = ulStartTime;
     pxCreatedTask->ulEndTime = ulEndTime;
     pxCreatedTask->pxNext = NULL;
-
-    return pxCreatedTask;
 }
 
-SRTTask_t* prvSrtTaskInitialize(TaskFunction_t pxTaskCode, void* pvParameters) {
-    if (ulSrtIndex == configMAX_SRT_TASK_COUNT) return NULL;
-    SRTTask_t* pxCreatedTask = &axSrtMemoryPool[ulSrtIndex++];
+SRTTask_t* prvSrtTaskMalloc() {
+    if (ulSrtIndex < configSTATIC_HRT_TASK_COUNT) {
+        return &axSrtMemoryPool[ulSrtIndex++];
+    } else {
+    #if configSUPPORT_DYNAMIC_ALLOCATION
+        return pvPortMalloc(sizeof(SRTTask_t));
+    #else
+        return NULL;
+    #endif
+    }
+}
+
+void prvSrtTaskInitialize(
+    SRTTask_t* pxCreatedTask,
+    TaskFunction_t pxTaskCode, void* pvParameters
+) {
     pxCreatedTask->pxTaskCode = pxTaskCode;
     pxCreatedTask->pvParameters = pvParameters;
     pxCreatedTask->pxNext = NULL;
-
-    return pxCreatedTask;
 }
 
 /* Struct to iterate and insert sorted tasks inside subframes */
@@ -9021,7 +9045,9 @@ void prvCreateStaticNoAddToReady(
     // - prvInitialiseNewTask still performs useless stack initialisation
 
     pxTCB->pxStack = ( StackType_t * ) &axSrtStack[0]; // still setting all to SRT stack
+    #if ( tskSTATIC_AND_DYNAMIC_ALLOCATION_POSSIBLE != 0 )
     pxTCB->ucStaticallyAllocated = tskSTATICALLY_ALLOCATED_STACK_AND_TCB;
+    #endif
     prvInitialiseNewTask(NULL, pcName, configHRT_TASKS_STACK_SIZE, NULL, configHRT_TASKS_PRIORITY, NULL, pxTCB, NULL);
 }
 
@@ -9035,8 +9061,9 @@ BaseType_t xTaskSRTCreate(
     if (ulSubframeId >= configSUBFRAME_COUNT_PER_MAJOR) return pdFALSE;
 
     Subframe_t* pxSubframe = &axMajorSubframes[ulSubframeId];
-    SRTHandle_t xCreatedTask = prvSrtTaskInitialize(pxTaskCode, pvParameters);
-    if (xCreatedTask == NULL) return pdFALSE;
+    SRTHandle_t xCreatedTask = prvSrtTaskMalloc();
+    if (xCreatedTask == NULL) return NULL;
+    prvSrtTaskInitialize(xCreatedTask, pxTaskCode, pvParameters);
     
     if (pxSubframe->pxFirstSrtTask == NULL) {
         pxSubframe->pxFirstSrtTask = xCreatedTask;          // first insertion in the list
@@ -9081,8 +9108,9 @@ BaseType_t xTaskHRTCreate(
     if( pxFollowingTask && pxFollowingTask->ulStartTime < ulEndTime ) return pdFALSE;
 
     /* Start inserting section */
-    HRTTask_t* pxCreatedTask = prvHrtTaskInitialize(pxTaskCode, pvParameters, ulStartTime, ulEndTime);
-    if( pxCreatedTask == NULL ) return pdFALSE;
+    HRTTask_t* pxCreatedTask = prvHrtTaskMalloc();
+    if (pxCreatedTask == NULL) return NULL;
+    prvHrtTaskInitialize(pxCreatedTask, pxTaskCode, pvParameters, ulStartTime, ulEndTime);
 
     if (pxPreviousTask) {
         pxPreviousTask->pxNext = pxCreatedTask;      // insert after pxPreviousTask

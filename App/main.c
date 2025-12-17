@@ -31,11 +31,14 @@ void main(void * _) {
     vTaskDelete(NULL);
 }
 
+static StaticTask_t mainTask;
+static StackType_t mainStack[256];
+
 void _start(void)
 {
     PROFILE_setup();
 
-    xTaskCreate(main, "main", 256, NULL, tskIDLE_PRIORITY + 1, NULL);
+    xTaskCreateStatic(main, "main", 256, NULL, tskIDLE_PRIORITY + 1, mainStack, &mainTask);
 
     vTaskStartScheduler();
 
