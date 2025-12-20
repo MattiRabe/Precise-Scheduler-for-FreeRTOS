@@ -17,7 +17,7 @@ TARGET = $(OUT_PROFILE)/image.elf
 RTOS_PORT = $(RTOS)/portable/GCC/ARM_CM3
 
 CFLAGS += -ffreestanding $(CPU) $(THUMB)
-CFLAGS += -Wextra -Wshadow
+CFLAGS += -Wall -Wextra -Wshadow
 CFLAGS += -MMD -MP -MF"$(@:%.o=%.d)" -MT $@
 CFLAGS += -g3 -Os -ffunction-sections -fdata-sections
 CFLAGS += $(INCLUDE_DIRS)

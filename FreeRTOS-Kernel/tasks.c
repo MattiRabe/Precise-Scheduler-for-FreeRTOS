@@ -471,6 +471,29 @@ typedef tskTCB TCB_t;
 
 /* ============== START ADDITIONAL PART :1 ============== */
 
+
+static void prvHRTTaskSimulateWork(void *pvParameters)
+{
+    HRTTask_t *pxTask = (HRTTask_t *)pvParameters;
+    
+    // Compute max duration
+    uint32_t ulMaxDuration = pxTask->ulEndTime - pxTask->ulStartTime;
+    
+    // Random duration between 1 and ulMaxDuration (never 0)
+    static uint32_t ulSeed = 12345;
+    ulSeed = (ulSeed * 1103515245U + 12345U) & 0x7FFFFFFFU;
+    uint32_t ulRandomDuration = 1 + (ulSeed % ulMaxDuration);
+    
+    // Busy-waiting for random duration
+    TickType_t xEnd = xTaskGetTickCount() + ulRandomDuration;
+    while (xTaskGetTickCount() < xEnd) {
+        /* Simulate work */
+    }
+
+    //vTaskDelete(NULL);
+}
+
+
 void HRT_looping(void * _pvArgs) {
     while (1) {}
 }
