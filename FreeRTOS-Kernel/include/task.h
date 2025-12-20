@@ -3805,15 +3805,24 @@ typedef struct xHRT_TASK
 
 typedef HRTTask_t* HRTHandle_t;
 
-BaseType_t xTaskHRTCreate(
-
+BaseType_t xTaskHrtCreate(
                             TaskFunction_t pxTaskCode,
                             const char* const pcName,
                             void* pvParameters,
                             uint32_t ulSubframeId,
                             uint32_t ulStartTime,
                             uint32_t ulEndTime,
-                            HRTHandle_t* pxCreatedTask
+                            HRTHandle_t* pxTaskReturn
+);
+
+HRTHandle_t xTaskHrtCreateStatic(
+                            TaskFunction_t pxTaskCode,
+                            const char* const pcName,
+                            void* pvParameters,
+                            uint32_t ulSubframeId,
+                            uint32_t ulStartTime,
+                            uint32_t ulEndTime,
+                            HRTTask_t* const pxTaskBuffer
 );
 
 
@@ -3831,12 +3840,21 @@ typedef struct xSRT_TASK
 
 typedef SRTTask_t* SRTHandle_t;
 
-BaseType_t xTaskSRTCreate(
+
+BaseType_t xTaskSrtCreate(
                             TaskFunction_t pxTaskCode,
                             const char* const pcName,
                             void* pvParameters,
                             uint32_t ulSubframeId,
-                            SRTHandle_t* pxCreatedTask
+                            SRTHandle_t* pxTaskReturn
+);
+
+SRTHandle_t xTaskSrtCreateStatic(
+                            TaskFunction_t pxTaskCode,
+                            const char* const pcName,
+                            void* pvParameters,
+                            uint32_t ulSubframeId,
+                            SRTTask_t* const pxTaskBuffer
 );
 
 

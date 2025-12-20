@@ -27,8 +27,12 @@ void PROFILE_setup(void) {
 
     BaseType_t ret;
 
+    static HRTTask_t hrtTCB1;
+
+    printf("%p\n", xTaskHrtCreateStatic(loop, "HRT_Static", NULL, 2, 0, 10, &hrtTCB1));
+
     /* Subframe 0 */
-    ret=xTaskHRTCreate(
+    ret=xTaskHrtCreate(
         loop,                    /* pxTaskCode */
         "HRT_Sensor",            /* pcName */
         NULL,                    /* pvParameters */
@@ -42,7 +46,7 @@ void PROFILE_setup(void) {
     } else { printf("\nHRT_Sensor  | Scheduling failed");
     }
 
-    ret=xTaskHRTCreate(
+    ret=xTaskHrtCreate(
         loop,
         "HRT_Control",
         NULL,
@@ -56,7 +60,7 @@ void PROFILE_setup(void) {
     } else { printf("\nHRT_Control | Scheduling failed");
     }
 
-    ret=xTaskHRTCreate(
+    ret=xTaskHrtCreate(
         loop,
         "HRT_Actuator",
         NULL,
@@ -71,7 +75,7 @@ void PROFILE_setup(void) {
     }
 
     /* Subframe 1 */
-    ret=xTaskHRTCreate(
+    ret=xTaskHrtCreate(
         loop,
         "HRT_Estimation",
         NULL,
@@ -85,7 +89,7 @@ void PROFILE_setup(void) {
     } else { printf("\nHRT_Estimation  | Scheduling failed");
     }
 
-    ret=xTaskHRTCreate(
+    ret=xTaskHrtCreate(
         loop,
         "HRT_Safety",
         NULL,

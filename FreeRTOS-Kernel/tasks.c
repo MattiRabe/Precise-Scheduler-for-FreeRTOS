@@ -493,7 +493,6 @@ static void prvHRTTaskSimulateWork(void *pvParameters)
     //vTaskDelete(NULL);
 }
 
-
 PRIVILEGED_DATA static volatile HRTTask_t* pxNextHRT;
 PRIVILEGED_DATA static volatile HRTTask_t* pxCurrentHRT;
 
@@ -511,13 +510,13 @@ PRIVILEGED_DATA static SRTTask_t axSrtMemoryPool[configSTATIC_SRT_TASK_COUNT];
 PRIVILEGED_DATA static uint32_t ulHrtIndex;
 PRIVILEGED_DATA static uint32_t ulSrtIndex;
 
-PRIVILEGED_DATA static StackType_t axSrtStack[configSRT_TASKS_STACK_SIZE];
 PRIVILEGED_DATA static StackType_t *pxHrtStack;
 PRIVILEGED_DATA static uint32_t ulHrtStackSize;
 
 PRIVILEGED_DATA static StackType_t *pxSrtStack;
 PRIVILEGED_DATA static uint32_t ulSrtStackSize;
 
+// Private headers: 
 
 void prvCreateStaticNoAddToReady(const char* pcName, TCB_t* pxTCB, UBaseType_t uxPriority, StackType_t* pxStack);
 
@@ -1977,6 +1976,8 @@ static void prvInitialiseNewTask( TaskFunction_t pxTaskCode,
      * grows from high memory to low (as per the 80x86) or vice versa.
      * portSTACK_GROWTH is used to make the result positive or negative as required
      * by the port. */
+
+    if ( uxStackDepth > 0) { // :NO_STACK added to optionally avoid initialising stack
     #if ( portSTACK_GROWTH < 0 )
     {
         pxTopOfStack = &( pxNewTCB->pxStack[ uxStackDepth - ( configSTACK_DEPTH_TYPE ) 1 ] );
@@ -2006,6 +2007,7 @@ static void prvInitialiseNewTask( TaskFunction_t pxTaskCode,
         pxNewTCB->pxEndOfStack = pxNewTCB->pxStack + ( uxStackDepth - ( configSTACK_DEPTH_TYPE ) 1 );
     }
     #endif /* portSTACK_GROWTH */
+    }
 
     /* Store the task name in the TCB. */
     if( pcName != NULL )
@@ -2088,6 +2090,7 @@ static void prvInitialiseNewTask( TaskFunction_t pxTaskCode,
      * but had been interrupted by the scheduler.  The return address is set
      * to the start of the task function. Once the stack has been initialised
      * the top of stack variable is updated. */
+    if ( uxStackDepth > 0) { // :NO_STACK added to optionally avoid initialising stack
     #if ( portUSING_MPU_WRAPPERS == 1 )
     {
         /* If the port has capability to detect stack overflow,
@@ -2135,6 +2138,7 @@ static void prvInitialiseNewTask( TaskFunction_t pxTaskCode,
         #endif /* portHAS_STACK_OVERFLOW_CHECKING */
     }
     #endif /* portUSING_MPU_WRAPPERS */
+    }
 
     /* Initialize task state and task attributes. */
     #if ( configNUMBER_OF_CORES > 1 )
@@ -9072,8 +9076,7 @@ void prvCreateStaticNoAddToReady(const char* pcName, TCB_t* pxTCB, UBaseType_t u
     #endif
 
     // This function should only set pxStack, DO NOTHING ELSE with its content.
-    // prvInitialiseNewTask should be unpacked here to avoid stack initialisation,
-    // we are currently passing 0 as uxStackDepth for a useless initialisation.
+    // prvInitialiseNewTask was patched to not initialise stack if uxStackDepth is 0.
     prvInitialiseNewTask(NULL, pcName, 0, NULL, uxPriority, NULL, pxTCB, NULL);
 }
 
@@ -9086,17 +9089,18 @@ void prvResetTaskStack(TCB_t* pxTCB, uint32_t ulStackSize, TaskFunction_t pxTask
     pxTCB->pxTopOfStack = pxPortInitialiseStack(pxTopOfStack, pxTaskCode, pvParameters);
 }
 
-BaseType_t xTaskSRTCreate(
+BaseType_t prvCreateSrtTask(
     TaskFunction_t pxTaskCode,
     const char* const pcName,
     void* pvParameters,
     uint32_t ulSubframeId,
-    SRTHandle_t* pxCreatedTaskReturn
+    SRTTask_t* const pxTaskBuffer,
+    SRTHandle_t* pxTaskReturn
 ) {
     if (ulSubframeId >= configSUBFRAME_COUNT_PER_MAJOR) return pdFALSE;
 
     Subframe_t* pxSubframe = &axMajorSubframes[ulSubframeId];
-    SRTHandle_t xCreatedTask = prvSrtTaskMalloc();
+    SRTHandle_t xCreatedTask = pxTaskBuffer ? pxTaskBuffer : prvSrtTaskMalloc();
     if (xCreatedTask == NULL) return pdFALSE;
     prvInitialiseNewSrtTask(xCreatedTask, pcName, pxTaskCode, pvParameters);
     
@@ -9109,18 +9113,41 @@ BaseType_t xTaskSRTCreate(
     pxSubframe->pxLastSrtTask = xCreatedTask;               // update the tail of the list
     pxSubframe->ulSrtCount++;
     
-    if (pxCreatedTaskReturn) *pxCreatedTaskReturn = xCreatedTask;
+    if (pxTaskReturn) *pxTaskReturn = xCreatedTask;
     return pdTRUE;
 }
 
-BaseType_t xTaskHRTCreate(
+SRTHandle_t xTaskSrtCreateStatic(
+    TaskFunction_t pxTaskCode,
+    const char* const pcName,
+    void* pvParameters,
+    uint32_t ulSubframeId,
+    SRTTask_t* const pxTaskBuffer
+) {
+    SRTHandle_t xTaskReturn;
+    prvCreateSrtTask(pxTaskCode, pcName, pvParameters, ulSubframeId, pxTaskBuffer, &xTaskReturn);
+    return xTaskReturn;
+}
+
+BaseType_t xTaskSrtCreate(
+    TaskFunction_t pxTaskCode,
+    const char* const pcName,
+    void* pvParameters,
+    uint32_t ulSubframeId,
+    SRTHandle_t* pxTaskReturn
+) {
+    return prvCreateSrtTask(pxTaskCode, pcName, pvParameters, ulSubframeId, NULL, pxTaskReturn);
+}
+
+BaseType_t prvCreateHrtTask(
                             TaskFunction_t pxTaskCode,
                             const char* const pcName,
                             void* pvParameters,
                             uint32_t ulSubframeId,
                             uint32_t ulStartTime,
                             uint32_t ulEndTime,
-                            HRTHandle_t* pxCreatedTaskReturn
+                            HRTTask_t* const pxTaskBuffer,
+                            HRTHandle_t* pxTaskReturn
 ) {
     if( ulSubframeId >= configSUBFRAME_COUNT_PER_MAJOR ) return pdFALSE;
     Subframe_t* xSubframe = &(axMajorSubframes[ ulSubframeId ]);
@@ -9140,7 +9167,7 @@ BaseType_t xTaskHRTCreate(
     if( pxFollowingTask && pxFollowingTask->ulStartTime < ulEndTime ) return pdFALSE;
 
     /* Start inserting section */
-    HRTTask_t* pxCreatedTask = prvHrtTaskMalloc();
+    HRTTask_t* pxCreatedTask = pxTaskBuffer ? pxTaskBuffer : prvHrtTaskMalloc();
     if (pxCreatedTask == NULL) return pdFALSE;
     prvInitialiseNewHrtTask(pxCreatedTask, pcName, pxTaskCode, pvParameters, ulStartTime, ulEndTime);
 
@@ -9153,8 +9180,34 @@ BaseType_t xTaskHRTCreate(
     pxCreatedTask->pxNext = pxFollowingTask;
     xSubframe->ulHrtCount++;
     
-    if (pxCreatedTaskReturn) *pxCreatedTaskReturn = pxCreatedTask;
+    if (pxTaskReturn) *pxTaskReturn = pxCreatedTask;
     return pdTRUE;
+}
+
+HRTHandle_t xTaskHrtCreateStatic(
+    TaskFunction_t pxTaskCode,
+    const char* const pcName,
+    void* pvParameters,
+    uint32_t ulSubframeId,
+    uint32_t ulStartTime,
+    uint32_t ulEndTime,
+    HRTTask_t* const pxTaskBuffer
+) {
+    HRTHandle_t xTaskReturn;
+    prvCreateHrtTask(pxTaskCode, pcName, pvParameters, ulSubframeId, ulStartTime, ulEndTime, pxTaskBuffer, &xTaskReturn);
+    return xTaskReturn;
+}
+
+BaseType_t xTaskHrtCreate(
+    TaskFunction_t pxTaskCode,
+    const char* const pcName,
+    void* pvParameters,
+    uint32_t ulSubframeId,
+    uint32_t ulStartTime,
+    uint32_t ulEndTime,
+    HRTHandle_t* pxTaskReturn
+) {
+    return prvCreateHrtTask(pxTaskCode, pcName, pvParameters, ulSubframeId, ulStartTime, ulEndTime, NULL, pxTaskReturn);
 }
 
 void vPrintMajorSubframes(void)
