@@ -23,6 +23,25 @@ void vApplicationGetIdleTaskMemory(StaticTask_t **ppxIdleTaskTCBBuffer,
 }
 
 
+//Stacks management
+
+/* User-allocated static stacks */
+static StackType_t myHrtStack[configHRT_TASKS_STACK_SIZE];
+
+void vApplicationGetHrtStackMemory(StackType_t **ppxStackBuffer, uint32_t *pulStackSize) {
+    *ppxStackBuffer = myHrtStack;                  // pointer
+    *pulStackSize = configHRT_TASKS_STACK_SIZE;    // size
+}
+
+
+static StackType_t mySrtStack[configSRT_TASKS_STACK_SIZE];
+
+void vApplicationGetSrtStackMemory(StackType_t **ppxStackBuffer, uint32_t *pulStackSize) {
+    *ppxStackBuffer = mySrtStack;
+    *pulStackSize = configSRT_TASKS_STACK_SIZE;
+}
+
+
 __attribute__((weak)) void PROFILE_setup(void) {}
 
 void main(void * _) {
@@ -37,6 +56,9 @@ static StackType_t mainStack[256];
 void _start(void)
 {
     PROFILE_setup();
+
+    vApplicationGetHrtStackMemory(&pxHrtStack, &ulHrtStackSize);
+    vApplicationGetSrtStackMemory(&pxSrtStack, &ulSrtStackSize);
 
     xTaskCreateStatic(main, "main", 256, NULL, tskIDLE_PRIORITY + 1, mainStack, &mainTask);
 

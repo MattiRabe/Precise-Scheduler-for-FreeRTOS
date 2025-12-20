@@ -3844,6 +3844,14 @@ BaseType_t xTaskSRTCreate(
 
 void vPrintMajorSubframes(void);
 
+//used by the user
+extern void vApplicationGetHrtStackMemory(StackType_t **ppxStackBuffer,
+                                          uint32_t *pulStackSize);
+
+extern void vApplicationGetSrtStackMemory(StackType_t **ppxStackBuffer,
+                                          uint32_t *pulStackSize);
+
+
 
 
 
