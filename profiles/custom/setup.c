@@ -18,6 +18,8 @@ void other(void * _) {
 }
 
 void loop(void * _) {
+    printf("Running task: %s\n", pcTaskGetName(NULL));
+    
     while(1){}    
 }
 

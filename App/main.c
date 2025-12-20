@@ -22,7 +22,6 @@ void vApplicationGetIdleTaskMemory(StaticTask_t **ppxIdleTaskTCBBuffer,
     *pulIdleTaskStackSize = configMINIMAL_STACK_SIZE;
 }
 
-
 //Stacks management
 
 /* User-allocated static stacks */
@@ -56,9 +55,6 @@ static StackType_t mainStack[256];
 void _start(void)
 {
     PROFILE_setup();
-
-    // vApplicationGetHrtStackMemory(&pxHrtStack, &ulHrtStackSize);
-    // vApplicationGetSrtStackMemory(&pxSrtStack, &ulSrtStackSize);
 
     xTaskCreateStatic(main, "main", 256, NULL, tskIDLE_PRIORITY + 1, mainStack, &mainTask);
 

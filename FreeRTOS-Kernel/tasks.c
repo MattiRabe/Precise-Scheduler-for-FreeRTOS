@@ -494,10 +494,6 @@ static void prvHRTTaskSimulateWork(void *pvParameters)
 }
 
 
-void HRT_looping(void * _pvArgs) {
-    while (1) {}
-}
-
 PRIVILEGED_DATA static volatile HRTTask_t* pxNextHRT;
 PRIVILEGED_DATA static volatile HRTTask_t* pxCurrentHRT;
 
@@ -516,15 +512,16 @@ PRIVILEGED_DATA static uint32_t ulHrtIndex;
 PRIVILEGED_DATA static uint32_t ulSrtIndex;
 
 PRIVILEGED_DATA static StackType_t axSrtStack[configSRT_TASKS_STACK_SIZE];
-PRIVILEGED_DATA static StackType_t axHrtStack[configHRT_TASKS_STACK_SIZE];
-
-//stack configuration
 PRIVILEGED_DATA static StackType_t *pxHrtStack;
 PRIVILEGED_DATA static uint32_t ulHrtStackSize;
 
 PRIVILEGED_DATA static StackType_t *pxSrtStack;
 PRIVILEGED_DATA static uint32_t ulSrtStackSize;
 
+
+void prvCreateStaticNoAddToReady(const char* pcName, TCB_t* pxTCB, UBaseType_t uxPriority, StackType_t* pxStack);
+
+void prvResetTaskStack(TCB_t* pxTCB, uint32_t ulStackSize, TaskFunction_t pxTaskCode, void* pvParameters);
 
 HRTTask_t* prvHrtTaskMalloc() {
     if (ulHrtIndex < configSTATIC_HRT_TASK_COUNT) {
@@ -538,8 +535,9 @@ HRTTask_t* prvHrtTaskMalloc() {
     }
 }
 
-void prvHrtTaskInitialize(
+void prvInitialiseNewHrtTask(
     HRTTask_t* pxCreatedTask,
+    const char* const pcName,
     TaskFunction_t pxTaskCode, void* pvParameters,
     uint32_t ulStartTime, uint32_t ulEndTime
 ) {
@@ -548,6 +546,9 @@ void prvHrtTaskInitialize(
     pxCreatedTask->ulStartTime = ulStartTime;
     pxCreatedTask->ulEndTime = ulEndTime;
     pxCreatedTask->pxNext = NULL;
+
+    if (!pxHrtStack) vApplicationGetHrtStackMemory(&pxHrtStack, &ulHrtStackSize);    
+    prvCreateStaticNoAddToReady(pcName, (TCB_t*) pxCreatedTask, configHRT_TASKS_PRIORITY, pxHrtStack);
 }
 
 SRTTask_t* prvSrtTaskMalloc() {
@@ -562,13 +563,17 @@ SRTTask_t* prvSrtTaskMalloc() {
     }
 }
 
-void prvSrtTaskInitialize(
+void prvInitialiseNewSrtTask(
     SRTTask_t* pxCreatedTask,
+    const char* const pcName,
     TaskFunction_t pxTaskCode, void* pvParameters
 ) {
     pxCreatedTask->pxTaskCode = pxTaskCode;
     pxCreatedTask->pvParameters = pvParameters;
     pxCreatedTask->pxNext = NULL;
+
+    if (!pxSrtStack) vApplicationGetSrtStackMemory(&pxSrtStack, &ulSrtStackSize);    
+    prvCreateStaticNoAddToReady(pcName, (TCB_t*) pxCreatedTask, configSRT_TASKS_PRIORITY, pxSrtStack);
 }
 
 /* Struct to iterate and insert sorted tasks inside subframes */
@@ -5134,14 +5139,8 @@ BaseType_t xTaskIncrementTick( void )
     if (pxNextHRT && xSubframeTick >= pxNextHRT->ulStartTime) {
         TaskHandle_t xNextHrtTCB = (TaskHandle_t) &pxNextHRT->xTCB;
 
-        // The following code was adapted from task creation to reset tasks each round.
-        // This will always be done before launching a task, initializing task stacks
-        // on creation should be avoided, currently it just overwrites the same stack.
-        xNextHrtTCB->pxStack = &axHrtStack[0];
-        xNextHrtTCB->pxTopOfStack = &xNextHrtTCB->pxStack[ configHRT_TASKS_STACK_SIZE - ( StackType_t ) 1 ];
-        xNextHrtTCB->pxTopOfStack = ( StackType_t * ) ( ( ( uint32_t ) xNextHrtTCB->pxTopOfStack ) & ( ~( ( uint32_t ) ( 0x0007 ) ) ) );
-    
-        xNextHrtTCB->pxTopOfStack = pxPortInitialiseStack(xNextHrtTCB->pxTopOfStack, HRT_looping, ((void *)0));
+        xNextHrtTCB->pxTopOfStack = NULL; // reset to indicate task stack is not ready
+        // the stack initialisation was moved into additional section 5 (under PendSV)
         
         pxCurrentHRT = pxNextHRT; // should consider moving inside the "add" critical section
         pxNextHRT = pxNextHRT->pxNext;
@@ -5369,6 +5368,21 @@ BaseType_t xTaskIncrementTick( void )
             }
             #endif
         }
+
+        /* ============== START ADDITIONAL PART :5 ============== */
+        // Moving the stack initialization here, cleaner and mandatory for SRT.
+
+        if (pxCurrentTCB->pxStack == pxHrtStack && pxCurrentTCB->pxTopOfStack == NULL) {
+            HRTTask_t* pxHrtTask = (HRTTask_t*) pxCurrentTCB;
+            prvResetTaskStack(pxCurrentTCB, ulHrtStackSize, pxHrtTask->pxTaskCode, pxHrtTask->pvParameters);
+        }
+
+        if (pxCurrentTCB->pxStack == pxSrtStack && pxCurrentTCB->pxTopOfStack == NULL) {
+            SRTTask_t* pxSrtTask = (SRTTask_t*) pxCurrentTCB;
+            prvResetTaskStack(pxCurrentTCB, ulSrtStackSize, pxSrtTask->pxTaskCode, pxSrtTask->pvParameters);
+        }
+
+        /* ================= END ADDITIONAL PART ================= */
 
         traceRETURN_vTaskSwitchContext();
     }
@@ -9045,45 +9059,31 @@ void vTaskResetState( void )
 
 /* ============== START ADDITIONAL PART :3 ============== */
 
-
-/* TaskHandle_t xTaskCreateStatic( TaskFunction_t pxTaskCode,
-                                    const char * const pcName,
-                                    const configSTACK_DEPTH_TYPE uxStackDepth,
-                                    void * const pvParameters,
-                                    UBaseType_t uxPriority,
-                                    StackType_t * const puxStackBuffer,
-                                    StaticTask_t * const pxTaskBuffer ) */
-
-
-/* typedef struct xSUBFRAME {
-    HRTTask_t * pxFirstHrtTask;
-    SRTTask_t * pxFirstSrtTask;
-
-    uint32_t ulHrtCount;
-    uint32_t ulSrtCount;
-} Subframe_t;
- 
-
-*/
-
-void prvCreateStaticNoAddToReady(
-    const char * pcName,
-    TCB_t * pxTCB,
-    UBaseType_t uxPriority,
-    StackType_t * puxStackBuffer,
-    uint32_t uxStackDepth
-) {
+void prvCreateStaticNoAddToReady(const char* pcName, TCB_t* pxTCB, UBaseType_t uxPriority, StackType_t* pxStack) {
     // xTaskCreateStatic -> prvCreateStaticTask -> prvInitialiseNewTask
     // - xTaskCreateStatic performs add to ready queue
     // - prvCreateStaticTask (weirdly) sets the pxStack inside the TCB 
     // - prvInitialiseNewTask still performs useless stack initialisation
 
-    pxTCB->pxStack = ( StackType_t * ) &axSrtStack[0]; // still setting all to SRT stack
+    pxTCB->pxStack = pxStack;
 
     #if ( tskSTATIC_AND_DYNAMIC_ALLOCATION_POSSIBLE != 0 )
     pxTCB->ucStaticallyAllocated = tskSTATICALLY_ALLOCATED_STACK_AND_TCB;
     #endif
-    prvInitialiseNewTask(NULL, pcName, uxStackDepth, NULL, uxPriority, NULL, pxTCB, NULL);
+
+    // This function should only set pxStack, DO NOTHING ELSE with its content.
+    // prvInitialiseNewTask should be unpacked here to avoid stack initialisation,
+    // we are currently passing 0 as uxStackDepth for a useless initialisation.
+    prvInitialiseNewTask(NULL, pcName, 0, NULL, uxPriority, NULL, pxTCB, NULL);
+}
+
+void prvResetTaskStack(TCB_t* pxTCB, uint32_t ulStackSize, TaskFunction_t pxTaskCode, void* pvParameters) {
+    // The following code was adapted from task creation to reset tasks each round.
+
+    StackType_t * pxTopOfStack = &pxCurrentTCB->pxStack[ ulStackSize - 1 ];
+    pxTopOfStack = ( StackType_t * ) ( ( (uint32_t) pxTopOfStack ) & ( ~( ( uint32_t ) 0x0007 ) ) );
+
+    pxTCB->pxTopOfStack = pxPortInitialiseStack(pxTopOfStack, pxTaskCode, pvParameters);
 }
 
 BaseType_t xTaskSRTCreate(
@@ -9098,7 +9098,7 @@ BaseType_t xTaskSRTCreate(
     Subframe_t* pxSubframe = &axMajorSubframes[ulSubframeId];
     SRTHandle_t xCreatedTask = prvSrtTaskMalloc();
     if (xCreatedTask == NULL) return pdFALSE;
-    prvSrtTaskInitialize(xCreatedTask, pxTaskCode, pvParameters);
+    prvInitialiseNewSrtTask(xCreatedTask, pcName, pxTaskCode, pvParameters);
     
     if (pxSubframe->pxFirstSrtTask == NULL) {
         pxSubframe->pxFirstSrtTask = xCreatedTask;          // first insertion in the list
@@ -9107,7 +9107,6 @@ BaseType_t xTaskSRTCreate(
     }
 
     pxSubframe->pxLastSrtTask = xCreatedTask;               // update the tail of the list
-    prvCreateStaticNoAddToReady(pcName, (TCB_t*)&xCreatedTask->xTCB, configSRT_TASKS_PRIORITY, pxSrtStack, ulSrtStackSize);
     pxSubframe->ulSrtCount++;
     
     if (pxCreatedTaskReturn) *pxCreatedTaskReturn = xCreatedTask;
@@ -9115,16 +9114,14 @@ BaseType_t xTaskSRTCreate(
 }
 
 BaseType_t xTaskHRTCreate(
-
                             TaskFunction_t pxTaskCode,
                             const char* const pcName,
                             void* pvParameters,
                             uint32_t ulSubframeId,
                             uint32_t ulStartTime,
                             uint32_t ulEndTime,
-                            HRTHandle_t* pxCreatedTaskReturn)
- 
-{
+                            HRTHandle_t* pxCreatedTaskReturn
+) {
     if( ulSubframeId >= configSUBFRAME_COUNT_PER_MAJOR ) return pdFALSE;
     Subframe_t* xSubframe = &(axMajorSubframes[ ulSubframeId ]);
 
@@ -9145,7 +9142,7 @@ BaseType_t xTaskHRTCreate(
     /* Start inserting section */
     HRTTask_t* pxCreatedTask = prvHrtTaskMalloc();
     if (pxCreatedTask == NULL) return pdFALSE;
-    prvHrtTaskInitialize(pxCreatedTask, pxTaskCode, pvParameters, ulStartTime, ulEndTime);
+    prvInitialiseNewHrtTask(pxCreatedTask, pcName, pxTaskCode, pvParameters, ulStartTime, ulEndTime);
 
     if (pxPreviousTask) {
         pxPreviousTask->pxNext = pxCreatedTask;      // insert after pxPreviousTask
@@ -9154,7 +9151,6 @@ BaseType_t xTaskHRTCreate(
     }
     
     pxCreatedTask->pxNext = pxFollowingTask;
-    prvCreateStaticNoAddToReady(pcName, (TCB_t*)&pxCreatedTask->xTCB, configHRT_TASKS_PRIORITY, pxHrtStack, ulHrtStackSize);
     xSubframe->ulHrtCount++;
     
     if (pxCreatedTaskReturn) *pxCreatedTaskReturn = pxCreatedTask;
@@ -9167,9 +9163,9 @@ void vPrintMajorSubframes(void)
     {
         Subframe_t *pxSubframe = &axMajorSubframes[i];
 
-        printf("\n=== Subframe %u ===\n", i);
-        printf("HRT count: %u\n", pxSubframe->ulHrtCount);
-        printf("SRT count: %u\n", pxSubframe->ulSrtCount);
+        printf("\n=== Subframe %lu ===\n", i);
+        printf("HRT count: %lu\n", pxSubframe->ulHrtCount);
+        printf("SRT count: %lu\n", pxSubframe->ulSrtCount);
 
         /* ---- HRT TASKS ---- */
         HRTTask_t *pxHrt = pxSubframe->pxFirstHrtTask;

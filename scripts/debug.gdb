@@ -71,7 +71,7 @@ break xPortStartScheduler
 commands
   silent
   printf "[GDB] STARTED FreeRTOS scheduler!\n"
-  watch pxCurrentTCB
+  watch pxCurrentTCB->pxTopOfStack
   commands
     silent
     updateReturnBreak pxCurrentTCB->pxTopOfStack[14]
