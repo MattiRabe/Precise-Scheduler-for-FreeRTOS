@@ -57,13 +57,14 @@ void _start(void)
 {
     PROFILE_setup();
 
-    vApplicationGetHrtStackMemory(&pxHrtStack, &ulHrtStackSize);
-    vApplicationGetSrtStackMemory(&pxSrtStack, &ulSrtStackSize);
+    // vApplicationGetHrtStackMemory(&pxHrtStack, &ulHrtStackSize);
+    // vApplicationGetSrtStackMemory(&pxSrtStack, &ulSrtStackSize);
 
     xTaskCreateStatic(main, "main", 256, NULL, tskIDLE_PRIORITY + 1, mainStack, &mainTask);
 
     vTaskStartScheduler();
 
+    // Code should never reach here
     while (1) {};
 }
 
