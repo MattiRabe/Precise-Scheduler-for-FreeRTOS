@@ -493,28 +493,6 @@ uint64_t ullGetCpuTicks(void)
 }
 
 
-
-static void prvHRTTaskSimulateWork(void *pvParameters)
-{
-    HRTTask_t *pxTask = (HRTTask_t *)pvParameters;
-    
-    // Compute max duration
-    uint32_t ulMaxDuration = pxTask->ulEndTime - pxTask->ulStartTime;
-    
-    // Random duration between 1 and ulMaxDuration (never 0)
-    static uint32_t ulSeed = 12345;
-    ulSeed = (ulSeed * 1103515245U + 12345U) & 0x7FFFFFFFU;
-    uint32_t ulRandomDuration = 1 + (ulSeed % ulMaxDuration);
-    
-    // Busy-waiting for random duration
-    TickType_t xEnd = xTaskGetTickCount() + ulRandomDuration;
-    while (xTaskGetTickCount() < xEnd) {
-        /* Simulate work */
-    }
-
-    //vTaskDelete(NULL);
-}
-
 PRIVILEGED_DATA static volatile HRTTask_t* pxNextHRT;
 PRIVILEGED_DATA static volatile HRTTask_t* pxCurrentHRT;
 
@@ -559,7 +537,8 @@ HRTTask_t* prvHrtTaskMalloc() {
 void prvInitialiseNewHrtTask(
     HRTTask_t* pxCreatedTask,
     const char* const pcName,
-    TaskFunction_t pxTaskCode, void* pvParameters,
+    TaskFunction_t pxTaskCode,
+    void* pvParameters,
     uint32_t ulStartTime, uint32_t ulEndTime
 ) {
     pxCreatedTask->pxTaskCode = pxTaskCode;
@@ -5144,7 +5123,7 @@ BaseType_t xTaskIncrementTick( void )
     TickType_t xSubframeTick10 = xTickCount % configSUBFRAME_DURATION;
     if (xSubframeTick10 == 0) xSubframeTick10 = configSUBFRAME_DURATION;
 
-    // printf("Subframe number: %lu %lu\n", xTickCount, xSubframeNumber);
+    //printf("\nSubframe number: %lu\n", xSubframeNumber);
 
     Subframe_t * pxSubframe = &axMajorSubframes[xSubframeNumber];
 
@@ -5152,6 +5131,8 @@ BaseType_t xTaskIncrementTick( void )
         // vTaskDelete might not be totally safe from outside a task, also
         // right now we could be deleting a task which was already deleted,
         // we need a better way to check this and count deadline misses.
+        if (xTaskGetCurrentTaskHandle() != xTaskGetIdleTaskHandle())    // if task != IDLE
+            printf("[ %lu ] %s deadline MISS! => terminated\n", xTaskGetTickCount(), pcTaskGetName(NULL));
         vTaskDelete((TaskHandle_t)&pxCurrentHRT->xTCB);
         pxCurrentHRT = NULL;
     }
@@ -9191,7 +9172,7 @@ BaseType_t prvCreateHrtTask(
     /* Start inserting section */
     HRTTask_t* pxCreatedTask = pxTaskBuffer ? pxTaskBuffer : prvHrtTaskMalloc();
     if (pxCreatedTask == NULL) return pdFALSE;
-    prvInitialiseNewHrtTask(pxCreatedTask, pcName, pxTaskCode, pvParameters, ulStartTime, ulEndTime);
+    prvInitialiseNewHrtTask(pxCreatedTask, pcName, pxTaskCode, pxCreatedTask, ulStartTime, ulEndTime);
 
     if (pxPreviousTask) {
         pxPreviousTask->pxNext = pxCreatedTask;      // insert after pxPreviousTask

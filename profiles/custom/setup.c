@@ -18,9 +18,40 @@ void other(void * _) {
 }
 
 void loop(void * _) {
-    printf("Running task: %s\n", pcTaskGetName(NULL));
+    printf("[ %lu ] %s START\n", xTaskGetTickCount(), pcTaskGetName(NULL));
     
     while(1){}    
+}
+
+/**
+ * @brief Generic work simulation function for HRT tasks
+ * Uses simple LCG for random duration generation
+ * @param pvParameters Pointer to HRTTask_t structure
+ */
+static void prvHRTTaskSimulateWork(void *pvParameters)
+{
+    TickType_t xStartTick = xTaskGetTickCount();
+    HRTTask_t *pxTask = (HRTTask_t *)pvParameters;
+
+    printf("[ %lu ] %s START\n", xStartTick, pcTaskGetName(NULL));
+    
+    // Compute max duration
+    uint32_t ulMaxDuration = pxTask->ulEndTime - pxTask->ulStartTime;
+    
+    // Random duration between 1 and ulMaxDuration (never 0)
+    static uint32_t ulSeed = 12345;
+    ulSeed = (ulSeed * 1103515245U + 12345U) & 0x7FFFFFFFU;
+    uint32_t ulRandomDuration = 1 + (ulSeed % ulMaxDuration);
+    
+    // Busy-waiting for random duration
+    TickType_t xEndTime = xStartTick + ulRandomDuration;
+    while (xTaskGetTickCount() < xEndTime) {
+        /* Empty loop simulates computational work */
+    }
+
+    printf("[ %lu ] %s END\n", xTaskGetTickCount(), pcTaskGetName(NULL));
+    
+    vTaskDelete(NULL);
 }
 
 void PROFILE_setup(void) {
@@ -29,11 +60,11 @@ void PROFILE_setup(void) {
 
     static HRTTask_t hrtTCB1;
 
-    printf("%p\n", xTaskHrtCreateStatic(loop, "HRT_Static", NULL, 2, 0, 10, &hrtTCB1));
+    xTaskHrtCreateStatic(prvHRTTaskSimulateWork, "HRT_Static", NULL, 2, 0, 10, &hrtTCB1);
 
     /* Subframe 0 */
     ret=xTaskHrtCreate(
-        loop,                    /* pxTaskCode */
+        prvHRTTaskSimulateWork,  /* pxTaskCode */
         "HRT_Sensor",            /* pcName */
         NULL,                    /* pvParameters */
         1,                       /* ulSubframeId */
@@ -47,7 +78,7 @@ void PROFILE_setup(void) {
     }
 
     ret=xTaskHrtCreate(
-        loop,
+        prvHRTTaskSimulateWork,
         "HRT_Control",
         NULL,
         0,
@@ -61,7 +92,7 @@ void PROFILE_setup(void) {
     }
 
     ret=xTaskHrtCreate(
-        loop,
+        prvHRTTaskSimulateWork,
         "HRT_Actuator",
         NULL,
         0,
@@ -76,7 +107,7 @@ void PROFILE_setup(void) {
 
     /* Subframe 1 */
     ret=xTaskHrtCreate(
-        loop,
+        prvHRTTaskSimulateWork,
         "HRT_Estimation",
         NULL,
         1,
@@ -90,7 +121,7 @@ void PROFILE_setup(void) {
     }
 
     ret=xTaskHrtCreate(
-        loop,
+        prvHRTTaskSimulateWork,
         "HRT_Safety",
         NULL,
         1,
@@ -100,7 +131,7 @@ void PROFILE_setup(void) {
     );
 
     if (ret==pdTRUE) { printf("\n%s  | Successfully Scheduled", pcTaskGetName((TaskHandle_t)xHrtTask5));
-    } else { printf("\nHRT_Safety  | Scheduling failed");
+    } else { printf("\nHRT_Safety  | Scheduling failed\n");
     }
 
     vPrintMajorSubframes();
