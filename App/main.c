@@ -45,9 +45,24 @@ __attribute__((weak)) void PROFILE_setup(void) {}
 
 void main(void * _) {
     UART_printf("Hello world!\n");
+
+    /*
+    //SysTick_TraceTest
+    printf("\ntick rate = %lu\n", (unsigned long)configTICK_RATE_HZ);
+    printf("\nSysTick LOAD = %lu\n", *(volatile uint32_t*)0xE000E014);
+    printf("\nSysTick VAL  = %lu\n", *(volatile uint32_t*)0xE000E018);
+
     
+    while (1) {
+        uint64_t ticks = ullGetCpuTicks();    
+        printf("\nCPU ticks: %llu\n", ticks);
+        vTaskDelay(pdMS_TO_TICKS(1000));  
+    }
+    */
+
     vTaskDelete(NULL);
 }
+
 
 static StaticTask_t mainTask;
 static StackType_t mainStack[256];

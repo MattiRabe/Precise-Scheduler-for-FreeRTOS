@@ -3870,7 +3870,7 @@ extern void vApplicationGetSrtStackMemory(StackType_t **ppxStackBuffer,
                                           uint32_t *pulStackSize);
 
 
-
+uint64_t ullGetCpuTicks(void);
 
 
 /* ============== END ADDITIONAL PART ============== */

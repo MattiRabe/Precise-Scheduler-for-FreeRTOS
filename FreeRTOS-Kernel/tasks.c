@@ -472,6 +472,28 @@ typedef tskTCB TCB_t;
 /* ============== START ADDITIONAL PART :1 ============== */
 
 
+/* === SysTick registers (Cortex-M3, memory-mapped) === */
+#define SYSTICK_LOAD (*(volatile uint32_t *)0xE000E014)
+#define SYSTICK_VAL  (*(volatile uint32_t *)0xE000E018)
+
+
+uint64_t ullGetCpuTicks(void)
+{
+    uint32_t tick1, tick2;
+    uint32_t val;
+    uint32_t load = SYSTICK_LOAD;
+
+    do {
+        tick1 = xTaskGetTickCount();
+        val   = SYSTICK_VAL;
+        tick2 = xTaskGetTickCount();
+    } while (tick1 != tick2);
+
+    return ((uint64_t)tick1 * load) + (load - val);
+}
+
+
+
 static void prvHRTTaskSimulateWork(void *pvParameters)
 {
     HRTTask_t *pxTask = (HRTTask_t *)pvParameters;
