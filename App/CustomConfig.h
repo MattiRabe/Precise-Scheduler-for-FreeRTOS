@@ -1,4 +1,4 @@
-#define configENABLE_SRT_SCHEDULER 0
+#define configENABLE_SRT_SCHEDULER 1
 #define configENABLE_HRT_SCHEDULER 1
 
 #define configSUBFRAME_COUNT_PER_MAJOR  4

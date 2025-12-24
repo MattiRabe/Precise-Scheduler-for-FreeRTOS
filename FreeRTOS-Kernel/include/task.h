@@ -3790,7 +3790,8 @@ void vTaskInternalSetTimeOutState( TimeOut_t * const pxTimeOut ) PRIVILEGED_FUNC
 /* ============== START ADDITIONAL PART ============== */
 
 #if configENABLE_HRT_SCHEDULER 
-typedef struct xHRT_TASK
+#ifndef TASK_PRIVATE_H
+struct xHRT_TASK
 {
     StaticTask_t xTCB;          // to not require malloc or the user to provide input for memory allocation
 
@@ -3800,10 +3801,13 @@ typedef struct xHRT_TASK
     uint32_t ulEndTime;
 
     struct xHRT_TASK* pxNext;   // added to singly linked list to next xHRT_TASK
-    
-} HRTTask_t;
 
-typedef HRTTask_t* HRTHandle_t;
+};
+#endif
+
+typedef struct xHRT_TASK HRTTask_t;
+
+typedef const struct xHRT_TASK* HRTHandle_t;
 
 BaseType_t xTaskHrtCreate(
                             TaskFunction_t pxTaskCode,
@@ -3829,7 +3833,8 @@ void vApplicationGetHrtStackMemory(StackType_t **ppxStack, uint32_t *pulStackSiz
 #endif
 
 #if configENABLE_SRT_SCHEDULER 
-typedef struct xSRT_TASK
+#ifndef TASK_PRIVATE_H
+struct xSRT_TASK
 {
     StaticTask_t xTCB;          // to not require malloc or the user to provide input for memory allocation
 
@@ -3838,10 +3843,12 @@ typedef struct xSRT_TASK
 
     struct xSRT_TASK* pxNext;   // added to singly linked list to next xSRT_TASK
 
-} SRTTask_t;
+};
+#endif
 
-typedef SRTTask_t* SRTHandle_t;
+typedef struct xSRT_TASK SRTTask_t;
 
+typedef const SRTTask_t* SRTHandle_t;
 
 BaseType_t xTaskSrtCreate(
                             TaskFunction_t pxTaskCode,

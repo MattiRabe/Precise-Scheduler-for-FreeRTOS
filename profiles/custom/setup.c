@@ -27,7 +27,7 @@ void loop(void * _) {
 static void simulateWork(void *pvParameters)
 {
     TickType_t xStartTick = xTaskGetTickCount();
-    HRTTask_t *pxTask = (HRTTask_t *) xTaskGetCurrentTaskHandle();
+    HRTHandle_t pxTask = (HRTHandle_t) xTaskGetCurrentTaskHandle();
 
     printf("[ %lu ] %s START\n", xStartTick, pcTaskGetName(NULL));
     
@@ -51,7 +51,7 @@ static void simulateWork(void *pvParameters)
 }
 
 void PROFILE_setup(void) {
-    xTaskHrtCreate(simulateWork, "HRT_Control", NULL, 0, 4, 5, &xHrtTask1);
+    xTaskHrtCreate(simulateWork, "HRT_Control", NULL, 0, 0, 5, &xHrtTask1);
     xTaskHrtCreate(simulateWork, "HRT_Actuator", NULL, 0, 1, 7, &xHrtTask2);
     
     xTaskHrtCreate(simulateWork, "HRT_Estimation", NULL, 1, 1, 5, &xHrtTask3);
