@@ -616,7 +616,7 @@ void prvInitialiseNewSrtTask(
     pxCreatedTask->pvParameters = pvParameters;
     pxCreatedTask->pxNext = NULL;
 
-    prvCreateStaticNoAddToReady(pcName, (TCB_t*) pxCreatedTask, configSRT_TASKS_PRIORITY);
+    prvCreateStaticNoAddToReady(pcName, &pxCreatedTask->xTCB, configSRT_TASKS_PRIORITY);
 }
 #endif
 
@@ -9177,7 +9177,6 @@ void prvCreateStaticNoAddToReady(const char* pcName, TCB_t* pxTCB, UBaseType_t u
     pxTCB->ucStaticallyAllocated = tskSTATICALLY_ALLOCATED_STACK_AND_TCB;
     #endif
 
-    // This function should only set pxStack, DO NOTHING ELSE with its content.
     // prvInitialiseNewTask was patched to not initialise stack if uxStackDepth is 0.
     prvInitialiseNewTask(NULL, pcName, 0, NULL, uxPriority, NULL, pxTCB, NULL);
 }

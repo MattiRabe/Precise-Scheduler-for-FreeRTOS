@@ -25,13 +25,13 @@ extern TaskHandle_t pxCurrentTCB;
 
 void PROFILE_setup(void) {
     /* Subframe 0 */
-    xTaskSRTCreate(loop, "SRT-0-0", NULL, 0, &xHrtTask1);
-    xTaskSRTCreate(loop, "SRT-0-1", NULL, 0, &xHrtTask2);
-    xTaskSRTCreate(loop, "SRT-0-2", NULL, 0, &xHrtTask3);
+    xTaskSrtCreate(loop, "SRT-0-0", NULL, 0, &xHrtTask1);
+    xTaskSrtCreate(loop, "SRT-0-1", NULL, 0, &xHrtTask2);
+    xTaskSrtCreate(loop, "SRT-0-2", NULL, 0, &xHrtTask3);
 
     /* Subframe 1 */
-    xTaskSRTCreate(loop, "SRT-1-0", NULL, 1, &xHrtTask4);
-    xTaskSRTCreate(loop, "SRT-1-1", NULL, 1, &xHrtTask5);
+    xTaskSrtCreate(loop, "SRT-1-0", NULL, 1, &xHrtTask4);
+    xTaskSrtCreate(loop, "SRT-1-1", NULL, 1, &xHrtTask5);
 
     pxCurrentTCB = NULL; // todo: avoid setting this in task creation entirely
 

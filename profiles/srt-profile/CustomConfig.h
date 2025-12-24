@@ -1,4 +1,7 @@
-#define configSUBFRAME_COUNT_PER_MAJOR 4
+#define configENABLE_SRT_SCHEDULER 1
+#define configENABLE_HRT_SCHEDULER 1
+
+#define configSUBFRAME_COUNT_PER_MAJOR  4
 #define configSUBFRAME_DURATION pdMS_TO_TICKS(10)
 
 #define configSTATIC_HRT_TASK_COUNT 16
