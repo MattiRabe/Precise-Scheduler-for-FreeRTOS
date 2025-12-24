@@ -5,11 +5,7 @@
 #include "uart.h"
 #include "printf/printf.h"
 
-HRTHandle_t xHrtTask1;
-HRTHandle_t xHrtTask2;
-HRTHandle_t xHrtTask3;
-HRTHandle_t xHrtTask4;
-HRTHandle_t xHrtTask5;
+HRTHandle_t xHrtTask1, xHrtTask2, xHrtTask3, xHrtTask4, xHrtTask5, xHrtTask6;
 
 void other(void * _) {
     UART_printf("Hello from other task!\n");
@@ -28,10 +24,10 @@ void loop(void * _) {
  * Uses simple LCG for random duration generation
  * @param pvParameters Pointer to HRTTask_t structure
  */
-static void prvHRTTaskSimulateWork(void *pvParameters)
+static void simulateWork(void *pvParameters)
 {
     TickType_t xStartTick = xTaskGetTickCount();
-    HRTTask_t *pxTask = (HRTTask_t *)pvParameters;
+    HRTTask_t *pxTask = (HRTTask_t *) xTaskGetCurrentTaskHandle();
 
     printf("[ %lu ] %s START\n", xStartTick, pcTaskGetName(NULL));
     
@@ -55,84 +51,14 @@ static void prvHRTTaskSimulateWork(void *pvParameters)
 }
 
 void PROFILE_setup(void) {
+    xTaskHrtCreate(simulateWork, "HRT_Control", NULL, 0, 4, 5, &xHrtTask1);
+    xTaskHrtCreate(simulateWork, "HRT_Actuator", NULL, 0, 1, 7, &xHrtTask2);
+    
+    xTaskHrtCreate(simulateWork, "HRT_Estimation", NULL, 1, 1, 5, &xHrtTask3);
+    xTaskHrtCreate(simulateWork, "HRT_Safety", NULL, 1, 4, 6, &xHrtTask4);
+    xTaskHrtCreate(simulateWork, "HRT_Sensor", NULL, 1, 8, 10, &xHrtTask5);
 
-    BaseType_t ret;
-
-    static HRTTask_t hrtTCB1;
-
-    xTaskHrtCreateStatic(prvHRTTaskSimulateWork, "HRT_Static", NULL, 2, 0, 10, &hrtTCB1);
-
-    /* Subframe 0 */
-    ret=xTaskHrtCreate(
-        prvHRTTaskSimulateWork,  /* pxTaskCode */
-        "HRT_Sensor",            /* pcName */
-        NULL,                    /* pvParameters */
-        1,                       /* ulSubframeId */
-        8,                       /* ulStartTime */
-        10,                      /* ulEndTime */
-        &xHrtTask1               /* pxCreatedTask */
-    );
-
-    if (ret==pdTRUE) { printf("\n%s  | Successfully Scheduled", pcTaskGetName((TaskHandle_t)xHrtTask1));
-    } else { printf("\nHRT_Sensor  | Scheduling failed");
-    }
-
-    ret=xTaskHrtCreate(
-        prvHRTTaskSimulateWork,
-        "HRT_Control",
-        NULL,
-        0,
-        4,
-        5,
-        &xHrtTask2
-    );
-
-    if (ret==pdTRUE) { printf("\n%s  | Successfully Scheduled", pcTaskGetName((TaskHandle_t)xHrtTask2));
-    } else { printf("\nHRT_Control | Scheduling failed");
-    }
-
-    ret=xTaskHrtCreate(
-        prvHRTTaskSimulateWork,
-        "HRT_Actuator",
-        NULL,
-        0,
-        1,
-        7,
-        &xHrtTask3
-    );
-
-    if (ret==pdTRUE) { printf("\n%s  | Successfully Scheduled", pcTaskGetName((TaskHandle_t)xHrtTask3));
-    } else { printf("\nHRT_Actuator  | Scheduling failed");
-    }
-
-    /* Subframe 1 */
-    ret=xTaskHrtCreate(
-        prvHRTTaskSimulateWork,
-        "HRT_Estimation",
-        NULL,
-        1,
-        1,
-        5,
-        &xHrtTask4
-    );
-
-    if (ret==pdTRUE) { printf("\n%s  | Successfully Scheduled", pcTaskGetName((TaskHandle_t)xHrtTask4));
-    } else { printf("\nHRT_Estimation  | Scheduling failed");
-    }
-
-    ret=xTaskHrtCreate(
-        prvHRTTaskSimulateWork,
-        "HRT_Safety",
-        NULL,
-        1,
-        4,
-        6,
-        &xHrtTask5
-    );
-
-    if (ret==pdTRUE) { printf("\n%s  | Successfully Scheduled", pcTaskGetName((TaskHandle_t)xHrtTask5));
-    } else { printf("\nHRT_Safety  | Scheduling failed\n");
-    }
+    xTaskHrtCreate(simulateWork, "HRT_Static", NULL, 2, 0, 10, &xHrtTask6);
 
     vPrintMajorSubframes();
 }

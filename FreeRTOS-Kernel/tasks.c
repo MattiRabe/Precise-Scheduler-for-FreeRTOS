@@ -493,8 +493,7 @@ uint64_t ullGetCpuTicks(void)
 }
 
 
-PRIVILEGED_DATA static volatile HRTTask_t* pxNextHRT;
-PRIVILEGED_DATA static volatile HRTTask_t* pxCurrentHRT;
+// Default values for custom scheduler configs
 
 #ifndef configSTATIC_HRT_TASK_COUNT
 #define configSTATIC_HRT_TASK_COUNT 0
@@ -504,17 +503,38 @@ PRIVILEGED_DATA static volatile HRTTask_t* pxCurrentHRT;
 #define configSTATIC_SRT_TASK_COUNT 0
 #endif
 
-PRIVILEGED_DATA static HRTTask_t axHrtMemoryPool[configSTATIC_HRT_TASK_COUNT];
-PRIVILEGED_DATA static SRTTask_t axSrtMemoryPool[configSTATIC_SRT_TASK_COUNT];
+#ifndef configENABLE_HRT_SCHEDULER
+#define configENABLE_HRT_SCHEDULER 0
+#endif
 
-PRIVILEGED_DATA static uint32_t ulHrtIndex;
-PRIVILEGED_DATA static uint32_t ulSrtIndex;
+#ifndef configENABLE_SRT_SCHEDULER
+#define configENABLE_SRT_SCHEDULER 0
+#endif
+
+#if configENABLE_HRT_SCHEDULER // HRT STATIC DATA:
+PRIVILEGED_DATA static volatile HRTTask_t* pxNextHRT;
+PRIVILEGED_DATA static volatile HRTTask_t* pxCurrentHRT;
+
+#if configKERNEL_PROVIDED_STATIC_MEMORY
+PRIVILEGED_DATA static HRTTask_t axHrtMemoryPool[configSTATIC_HRT_TASK_COUNT];
+PRIVILEGED_DATA static uint32_t ulHrtIndex = 0;
+#endif
 
 PRIVILEGED_DATA static StackType_t *pxHrtStack;
 PRIVILEGED_DATA static uint32_t ulHrtStackSize;
+#endif
+
+#if configENABLE_SRT_SCHEDULER // SRT STATIC DATA:
+
+#if configKERNEL_PROVIDED_STATIC_MEMORY 
+PRIVILEGED_DATA static SRTTask_t axSrtMemoryPool[configSTATIC_SRT_TASK_COUNT];
+PRIVILEGED_DATA static uint32_t ulSrtIndex = 0;
+#endif
 
 PRIVILEGED_DATA static StackType_t *pxSrtStack;
 PRIVILEGED_DATA static uint32_t ulSrtStackSize;
+#endif
+
 
 // Private headers: 
 
@@ -522,6 +542,7 @@ void prvCreateStaticNoAddToReady(const char* pcName, TCB_t* pxTCB, UBaseType_t u
 
 void prvResetTaskStack(TCB_t* pxTCB, uint32_t ulStackSize, TaskFunction_t pxTaskCode, void* pvParameters);
 
+#if configENABLE_HRT_SCHEDULER
 HRTTask_t* prvHrtTaskMalloc() {
     if (ulHrtIndex < configSTATIC_HRT_TASK_COUNT) {
         return &axHrtMemoryPool[ulHrtIndex++];
@@ -550,7 +571,9 @@ void prvInitialiseNewHrtTask(
     if (!pxHrtStack) vApplicationGetHrtStackMemory(&pxHrtStack, &ulHrtStackSize);    
     prvCreateStaticNoAddToReady(pcName, (TCB_t*) pxCreatedTask, configHRT_TASKS_PRIORITY, pxHrtStack);
 }
+#endif
 
+#if configENABLE_SRT_SCHEDULER
 SRTTask_t* prvSrtTaskMalloc() {
     if (ulSrtIndex < configSTATIC_HRT_TASK_COUNT) {
         return &axSrtMemoryPool[ulSrtIndex++];
@@ -575,19 +598,25 @@ void prvInitialiseNewSrtTask(
     if (!pxSrtStack) vApplicationGetSrtStackMemory(&pxSrtStack, &ulSrtStackSize);    
     prvCreateStaticNoAddToReady(pcName, (TCB_t*) pxCreatedTask, configSRT_TASKS_PRIORITY, pxSrtStack);
 }
+#endif
+
 
 /* Struct to iterate and insert sorted tasks inside subframes */
+#if configENABLE_SRT_SCHEDULER || configENABLE_HRT_SCHEDULER
 typedef struct xSUBFRAME {
+    #if configENABLE_HRT_SCHEDULER
     HRTTask_t * pxFirstHrtTask;
+    uint32_t ulHrtCount;
+    #endif
+    #if configENABLE_SRT_SCHEDULER
     SRTTask_t * pxFirstSrtTask;
     SRTTask_t * pxLastSrtTask;
-
-    uint32_t ulHrtCount;
     uint32_t ulSrtCount;
+    #endif
 } Subframe_t;
 
 PRIVILEGED_DATA static Subframe_t axMajorSubframes[configSUBFRAME_COUNT_PER_MAJOR];
-
+#endif
 /* ============== END ADDITIONAL PART ============== */
 
 /* Lists for ready and blocked tasks. --------------------
@@ -3824,10 +3853,12 @@ void vTaskStartScheduler( void )
     traceENTER_vTaskStartScheduler();
 
     /* ============== START ADDITIONAL PART :4 ============== */
-    
+    #if configENABLE_SRT_SCHEDULER || configENABLE_HRT_SCHEDULER
     Subframe_t* pxFirstSubframe = &axMajorSubframes[0];
-    pxNextHRT = pxFirstSubframe->pxFirstHrtTask;
+    #endif
 
+    #if configENABLE_HRT_SCHEDULER
+    pxNextHRT = pxFirstSubframe->pxFirstHrtTask;
     if (pxNextHRT && pxNextHRT->ulStartTime == 0) {
         pxCurrentHRT = pxNextHRT;
         pxNextHRT = pxCurrentHRT->pxNext;
@@ -3837,6 +3868,7 @@ void vTaskStartScheduler( void )
         // - actually add the task to the ready queue (at the end?)
         pxCurrentTCB = (TaskHandle_t) pxCurrentHRT;
     }
+    #endif
 
     /* ================ END ADDITIONAL PART ================= */
 
@@ -5116,24 +5148,28 @@ BaseType_t xTaskIncrementTick( void )
     }
     
     /* ============== START ADDITIONAL PART :2 ============== */
+    #if configENABLE_SRT_SCHEDULER || configENABLE_HRT_SCHEDULER
 
     TickType_t xSubframeTick = xTickCount % configSUBFRAME_DURATION;
     TickType_t xSubframeNumber = (xTickCount / configSUBFRAME_DURATION) % configSUBFRAME_COUNT_PER_MAJOR;
 
     TickType_t xSubframeTick10 = xTickCount % configSUBFRAME_DURATION;
     if (xSubframeTick10 == 0) xSubframeTick10 = configSUBFRAME_DURATION;
-
+    
     //printf("\nSubframe number: %lu\n", xSubframeNumber);
-
     Subframe_t * pxSubframe = &axMajorSubframes[xSubframeNumber];
+    #endif
 
+    #if configENABLE_HRT_SCHEDULER
     if (pxCurrentHRT && xSubframeTick10 >= pxCurrentHRT->ulEndTime) {
         // vTaskDelete might not be totally safe from outside a task, also
         // right now we could be deleting a task which was already deleted,
         // we need a better way to check this and count deadline misses.
+
+        // todo: remove prints and add our own traces
         if (xTaskGetCurrentTaskHandle() != xTaskGetIdleTaskHandle())    // if task != IDLE
             printf("[ %lu ] %s deadline MISS! => terminated\n", xTaskGetTickCount(), pcTaskGetName(NULL));
-        vTaskDelete((TaskHandle_t)&pxCurrentHRT->xTCB);
+        vTaskDelete((TaskHandle_t) pxCurrentHRT);
         pxCurrentHRT = NULL;
     }
 
@@ -5153,6 +5189,7 @@ BaseType_t xTaskIncrementTick( void )
         pxNextHRT = pxNextHRT->pxNext;
         prvAddNewTaskToReadyList(xNextHrtTCB);
     }
+    #endif
 
     traceRETURN_xTaskIncrementTick( xSwitchRequired );
 
@@ -5378,16 +5415,19 @@ BaseType_t xTaskIncrementTick( void )
 
         /* ============== START ADDITIONAL PART :5 ============== */
         // Moving the stack initialization here, cleaner and mandatory for SRT.
-
+        #if configENABLE_HRT_SCHEDULER
         if (pxCurrentTCB->pxStack == pxHrtStack && pxCurrentTCB->pxTopOfStack == NULL) {
             HRTTask_t* pxHrtTask = (HRTTask_t*) pxCurrentTCB;
             prvResetTaskStack(pxCurrentTCB, ulHrtStackSize, pxHrtTask->pxTaskCode, pxHrtTask->pvParameters);
         }
-
+        #endif
+        
+        #if configENABLE_SRT_SCHEDULER
         if (pxCurrentTCB->pxStack == pxSrtStack && pxCurrentTCB->pxTopOfStack == NULL) {
             SRTTask_t* pxSrtTask = (SRTTask_t*) pxCurrentTCB;
             prvResetTaskStack(pxCurrentTCB, ulSrtStackSize, pxSrtTask->pxTaskCode, pxSrtTask->pvParameters);
         }
+        #endif
 
         /* ================= END ADDITIONAL PART ================= */
 
@@ -8961,6 +9001,22 @@ static void prvAddCurrentTaskToDelayedList( TickType_t xTicksToWait,
         *puxIdleTaskStackSize = configMINIMAL_STACK_SIZE;
     }
 
+    /* ============== START ADDITIONAL PART :6 ============== */
+    
+    void vApplicationGetHrtStackMemory(StackType_t **ppxStackBuffer, uint32_t *pulStackSize) {
+        static StackType_t myHrtStack[configHRT_TASKS_STACK_SIZE];
+        *ppxStackBuffer = myHrtStack;
+        *pulStackSize = configHRT_TASKS_STACK_SIZE;
+    }
+
+    void vApplicationGetSrtStackMemory(StackType_t **ppxStackBuffer, uint32_t *pulStackSize) {
+        static StackType_t mySrtStack[configSRT_TASKS_STACK_SIZE];
+        *ppxStackBuffer = mySrtStack;
+        *pulStackSize = configSRT_TASKS_STACK_SIZE;
+    }
+
+    /* ================ END ADDITIONAL PART ================= */
+
     #if ( configNUMBER_OF_CORES > 1 )
 
         void vApplicationGetPassiveIdleTaskMemory( StaticTask_t ** ppxIdleTaskTCBBuffer,
@@ -9066,6 +9122,7 @@ void vTaskResetState( void )
 
 /* ============== START ADDITIONAL PART :3 ============== */
 
+#if configENABLE_SRT_SCHEDULER || configENABLE_HRT_SCHEDULER
 void prvCreateStaticNoAddToReady(const char* pcName, TCB_t* pxTCB, UBaseType_t uxPriority, StackType_t* pxStack) {
     // xTaskCreateStatic -> prvCreateStaticTask -> prvInitialiseNewTask
     // - xTaskCreateStatic performs add to ready queue
@@ -9091,7 +9148,9 @@ void prvResetTaskStack(TCB_t* pxTCB, uint32_t ulStackSize, TaskFunction_t pxTask
 
     pxTCB->pxTopOfStack = pxPortInitialiseStack(pxTopOfStack, pxTaskCode, pvParameters);
 }
+#endif
 
+#if configENABLE_SRT_SCHEDULER
 BaseType_t prvCreateSrtTask(
     TaskFunction_t pxTaskCode,
     const char* const pcName,
@@ -9141,7 +9200,9 @@ BaseType_t xTaskSrtCreate(
 ) {
     return prvCreateSrtTask(pxTaskCode, pcName, pvParameters, ulSubframeId, NULL, pxTaskReturn);
 }
+#endif
 
+#if configENABLE_HRT_SCHEDULER
 BaseType_t prvCreateHrtTask(
                             TaskFunction_t pxTaskCode,
                             const char* const pcName,
@@ -9172,7 +9233,7 @@ BaseType_t prvCreateHrtTask(
     /* Start inserting section */
     HRTTask_t* pxCreatedTask = pxTaskBuffer ? pxTaskBuffer : prvHrtTaskMalloc();
     if (pxCreatedTask == NULL) return pdFALSE;
-    prvInitialiseNewHrtTask(pxCreatedTask, pcName, pxTaskCode, pxCreatedTask, ulStartTime, ulEndTime);
+    prvInitialiseNewHrtTask(pxCreatedTask, pcName, pxTaskCode, pvParameters, ulStartTime, ulEndTime);
 
     if (pxPreviousTask) {
         pxPreviousTask->pxNext = pxCreatedTask;      // insert after pxPreviousTask
@@ -9212,7 +9273,9 @@ BaseType_t xTaskHrtCreate(
 ) {
     return prvCreateHrtTask(pxTaskCode, pcName, pvParameters, ulSubframeId, ulStartTime, ulEndTime, NULL, pxTaskReturn);
 }
+#endif
 
+#if configENABLE_SRT_SCHEDULER || configENABLE_HRT_SCHEDULER
 void vPrintMajorSubframes(void)
 {
     for (uint32_t i = 0; i < configSUBFRAME_COUNT_PER_MAJOR; i++)
@@ -9220,10 +9283,9 @@ void vPrintMajorSubframes(void)
         Subframe_t *pxSubframe = &axMajorSubframes[i];
 
         printf("\n=== Subframe %lu ===\n", i);
-        printf("HRT count: %lu\n", pxSubframe->ulHrtCount);
-        printf("SRT count: %lu\n", pxSubframe->ulSrtCount);
-
         /* ---- HRT TASKS ---- */
+        #if configENABLE_HRT_SCHEDULER
+        printf("HRT count: %lu\n", pxSubframe->ulHrtCount);
         HRTTask_t *pxHrt = pxSubframe->pxFirstHrtTask;
         uint32_t hrtIndex = 0;
 
@@ -9240,8 +9302,11 @@ void vPrintMajorSubframes(void)
             pxHrt = pxHrt->pxNext;
             hrtIndex++;
         }
+        #endif
 
         /* ---- SRT TASKS ---- */
+        #if configENABLE_SRT_SCHEDULER
+        printf("SRT count: %lu\n", pxSubframe->ulSrtCount);
         SRTTask_t *pxSrt = pxSubframe->pxFirstSrtTask;
         uint32_t srtIndex = 0;
 
@@ -9258,8 +9323,9 @@ void vPrintMajorSubframes(void)
             srtIndex++;
         }
         printf("\n");
+        #endif
     }
 }
-
+#endif
 
 /* ============== END ADDITIONAL PART :3 ============== */

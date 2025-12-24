@@ -3789,7 +3789,7 @@ void vTaskInternalSetTimeOutState( TimeOut_t * const pxTimeOut ) PRIVILEGED_FUNC
 
 /* ============== START ADDITIONAL PART ============== */
 
-/* Define HRT task */
+#if configENABLE_HRT_SCHEDULER 
 typedef struct xHRT_TASK
 {
     StaticTask_t xTCB;          // to not require malloc or the user to provide input for memory allocation
@@ -3825,8 +3825,10 @@ HRTHandle_t xTaskHrtCreateStatic(
                             HRTTask_t* const pxTaskBuffer
 );
 
+void vApplicationGetHrtStackMemory(StackType_t **ppxStack, uint32_t *pulStackSize);
+#endif
 
-/* Define SRT task */
+#if configENABLE_SRT_SCHEDULER 
 typedef struct xSRT_TASK
 {
     StaticTask_t xTCB;          // to not require malloc or the user to provide input for memory allocation
@@ -3857,21 +3859,15 @@ SRTHandle_t xTaskSrtCreateStatic(
                             SRTTask_t* const pxTaskBuffer
 );
 
-
+void vApplicationGetSrtStackMemory(StackType_t **ppxStack, uint32_t *pulStackSize);
+#endif
 /* Define function prototypes */
 
+#if configENABLE_SRT_SCHEDULER || configENABLE_HRT_SCHEDULER
 void vPrintMajorSubframes(void);
-
-//used by the user
-extern void vApplicationGetHrtStackMemory(StackType_t **ppxStackBuffer,
-                                          uint32_t *pulStackSize);
-
-extern void vApplicationGetSrtStackMemory(StackType_t **ppxStackBuffer,
-                                          uint32_t *pulStackSize);
-
+#endif
 
 uint64_t ullGetCpuTicks(void);
-
 
 /* ============== END ADDITIONAL PART ============== */
 

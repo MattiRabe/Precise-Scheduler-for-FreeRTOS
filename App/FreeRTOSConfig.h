@@ -69,6 +69,8 @@
 #define configSUPPORT_STATIC_ALLOCATION          1
 #define configSUPPORT_DYNAMIC_ALLOCATION         1
 
+#define configKERNEL_PROVIDED_STATIC_MEMORY      1
+
 /* Timer related defines. */
 #define configUSE_TIMERS                         0
 #define configTIMER_TASK_PRIORITY                ( configMAX_PRIORITIES - 4 )
