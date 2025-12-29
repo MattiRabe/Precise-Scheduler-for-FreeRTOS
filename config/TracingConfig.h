@@ -1,0 +1,16 @@
+#include "FreeRTOS.h"
+#include <printf/printf.h>
+
+#define traceTASK_SWITCHED_IN() \
+    printf("[TRACE] %08llu TASK %s\n", ullGetCpuTicks(), pxCurrentTCB->pcTaskName);
+
+#define traceTASK_SWITCHED_OUT() \
+    printf("[TRACE] %08llu TASK_END %s\n", ullGetCpuTicks(), pxCurrentTCB->pcTaskName);
+
+// Timing every xTaskIncrementTick is needed to determine when to stop
+
+#define traceENTER_xTaskIncrementTick() \
+    printf("[TRACE] %08llu SysTick\n", ullGetCpuTicks())
+
+#define traceRETURN_xTaskIncrementTick(_) \
+    printf("[TRACE] %08llu SysTick_END\n", ullGetCpuTicks())

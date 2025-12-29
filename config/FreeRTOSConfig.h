@@ -27,8 +27,6 @@
 #ifndef FREERTOS_CONFIG_H
 #define FREERTOS_CONFIG_H
 
-#define traceTASK_SWITCHED_IN() printf("switched in %s\n", pxCurrentTCB->pcTaskName);
-#define traceTASK_SWITCHED_OUT() printf("switched out %s\n", pxCurrentTCB->pcTaskName);
 
 #include <CustomConfig.h>
 

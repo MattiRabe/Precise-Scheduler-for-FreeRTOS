@@ -1,9 +1,12 @@
 APP = App
 RTOS = FreeRTOS-Kernel
-TEST = profiles
+CONFIG = config
+PROFILES = profiles
 
 OUT := output
-TARGET := $(OUT)/$(if $(PROFILE),$(TEST)/$(PROFILE)/)image.elf
+TARGET_DIR := $(OUT)$(if $(PROFILE),/$(PROFILES)/$(PROFILE))
+TARGET := $(TARGET_DIR)/image.elf
+TARGET_TRACE := $(TARGET_DIR)/trace.elf
 
 DEPS := $(OUT)/dependencies
 
@@ -20,8 +23,8 @@ CFLAGS += -ffreestanding $(CPU) $(THUMB)
 CFLAGS += -Wall -Wextra -Wshadow
 CFLAGS += -Wcast-qual -Wcast-align -Wincompatible-pointer-types
 CFLAGS += -g3 -Os -ffunction-sections -fdata-sections
-CFLAGS += -MMD -MP -MF"$(DEPS)/$(subst /,_,$(<:.c=.d))" -MT $@
-CFLAGS += -I$(APP) -I$(RTOS)/include -I$(RTOS_PORT)
+CFLAGS += -MMD -MP -MF"$(DEPS)/$(subst /,_,$(call rest,$(@:.o=.d)))" -MT $@
+CFLAGS += -I$(CONFIG) -I$(APP) -I$(RTOS)/include -I$(RTOS_PORT)
 
 LDFLAGS += -T $(APP)/linker.ld
 LDFLAGS += -Xlinker --gc-sections
@@ -29,7 +32,6 @@ LDFLAGS += -nostartfiles
 
 ## FreeRTOS, App and profile C files
 
-RTOS_SRC += tasks.c
 RTOS_SRC += list.c 
 RTOS_SRC += queue.c 
 RTOS_SRC += portable/MemMang/heap_4.c 
@@ -43,8 +45,8 @@ APP_SRC += printf/printf.c
 
 APP_OBJ := $(APP_SRC:%.c=%.o)
 
-OBJECTS := $(APP_OBJ) $(RTOS_OBJ)
-OBJECTS_TEST := $(OBJECTS) setup.o
+OBJECTS := $(APP_OBJ) $(RTOS_OBJ) tasks.o
+OBJECTS_TRACE := $(APP_OBJ) $(RTOS_OBJ) tasks_trace.o
 
 head = $(firstword $(subst /, ,$1))
 rest = $(subst $(firstword $(subst /, ,$1))/,,$1)
@@ -57,13 +59,21 @@ all: $(TARGET)
 
 .SECONDEXPANSION:
 
-$(OUT)/$(TEST)/%.o: $(TEST)/%.c
+$(OUT)/%.o: %.c
 	@mkdir -p $(dir $@) $(DEPS)
-	$(CC) -I$(TEST)/$(call head,$*) $(CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) -c $< -o $@
 
-$(OUT)/$(TEST)/%.o: $$(call rest,%.c)
+$(OUT)/profiles/%.o: $$(call rest,%.c)
 	@mkdir -p $(dir $@) $(DEPS)
-	$(CC) -I$(TEST)/$(call head,$*) $(CFLAGS) -c $< -o $@
+	$(CC) -I$(PROFILES)/$(call head,$*) $(CFLAGS) -c $< -o $@
+
+$(OUT)/tasks_trace.o: $(RTOS)/tasks.c
+	@mkdir -p $(dir $@) $(DEPS)
+	$(CC) -include TracingConfig.h $(CFLAGS) -c $< -o $@
+
+$(OUT)/profiles/%/tasks_trace.o: $(RTOS)/tasks.c
+	@mkdir -p $(dir $@) $(DEPS)
+	$(CC) -include TracingConfig.h -Iprofiles/$* $(CFLAGS) -c $< -o $@
 
 $(OUT)/%.o: %.s
 	@mkdir -p $(dir $@) $(DEPS)
@@ -76,7 +86,13 @@ $(OUT)/%.o: %.c
 $(OUT)/image.elf: $(addprefix $(OUT)/, $(OBJECTS)) $(OUT)/startup.o
 	$(LD) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
-$(OUT)/$(TEST)/%/image.elf: $(addprefix $(OUT)/$(TEST)/%/, $(OBJECTS_TEST)) $(OUT)/startup.o
+$(OUT)/%/image.elf: $(addprefix $(OUT)/%/, $(OBJECTS)) $(OUT)/%/setup.o $(OUT)/startup.o
+	$(LD) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+$(OUT)/trace.elf: $(addprefix $(OUT)/, $(OBJECTS_TRACE)) $(OUT)/startup.o
+	$(LD) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+$(OUT)/%/trace.elf: $(addprefix $(OUT)/, $(OBJECTS_TRACE)) $(OUT)/%/setup.o $(OUT)/startup.o
 	$(LD) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
 clean:
@@ -91,7 +107,13 @@ debug: $(TARGET)
 graph: $(TARGET)
 	python3 scripts/graph.py $(TARGET)
 
-TEST_SUBDIRS := $(wildcard $(TEST)/*)
+trace_run: $(TARGET_TRACE)
+	qemu-system-arm -machine mps2-an385 -cpu cortex-m3 -kernel $(TARGET_TRACE) -monitor none -nographic -serial stdio
+
+trace: $(TARGET_TRACE)
+	python3 scripts/trace.py $(TARGET_TRACE)
+
+TEST_SUBDIRS := $(wildcard $(PROFILES)/*)
 TEST_TARGETS := $(foreach dir,$(TEST_SUBDIRS),$(OUT)/$(dir)/image.elf)
 
 test: $(TEST_TARGETS)
