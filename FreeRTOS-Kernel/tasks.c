@@ -477,21 +477,29 @@ typedef tskTCB TCB_t;
 /* === SysTick registers (Cortex-M3, memory-mapped) === */
 #define SYSTICK_LOAD (*(volatile uint32_t *)0xE000E014)
 #define SYSTICK_VAL  (*(volatile uint32_t *)0xE000E018)
+#define SYSTICK_CTRL (*(volatile uint32_t *)0xE000E010)
+
+#define SYSTICK_COUNTFLAG (1UL << 16)
 
 
 uint64_t ullGetCpuTicks(void)
 {
-    uint32_t tick1, tick2;
+    uint32_t tick;
     uint32_t val;
     uint32_t load = SYSTICK_LOAD;
+    uint32_t ctrl;
 
     do {
-        tick1 = xTaskGetTickCount();
-        val   = SYSTICK_VAL;
-        tick2 = xTaskGetTickCount();
-    } while (tick1 != tick2);
+        tick = xTaskGetTickCount();
+        val  = SYSTICK_VAL;
+        ctrl = SYSTICK_CTRL;
+    } while (tick != xTaskGetTickCount());
 
-    return ((uint64_t)tick1 * load) + (load - val);
+    if (ctrl & SYSTICK_COUNTFLAG) {
+        tick++;
+    }
+
+    return ((uint64_t)tick * load) + (load - val);
 }
 
 
