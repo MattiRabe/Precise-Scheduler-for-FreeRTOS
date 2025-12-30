@@ -5,11 +5,11 @@
 #include "uart.h"
 #include "printf/printf.h"
 
-HRTHandle_t xHrtTask1;
-HRTHandle_t xHrtTask2;
-HRTHandle_t xHrtTask3;
-HRTHandle_t xHrtTask4;
-HRTHandle_t xHrtTask5;
+SRTHandle_t xHrtTask1;
+SRTHandle_t xHrtTask2;
+SRTHandle_t xHrtTask3;
+SRTHandle_t xHrtTask4;
+SRTHandle_t xHrtTask5;
 
 void other(void * _) {
     printf("Hello from other task!\n");
@@ -32,9 +32,15 @@ void PROFILE_setup(void) {
     /* Subframe 0 */
     xTaskHrtCreate(other, "HRT0", NULL, 0, 1, 3, NULL);
 
-    xTaskSrtCreate(loop, "SRT-0-0", 4, 0, &xHrtTask1);
-    xTaskSrtCreate(loop, "SRT-0-1", 8, 0, &xHrtTask2);
-    xTaskSrtCreate(loop, "SRT-0-2", 9, 0, &xHrtTask3);
+    
+    xTaskSrtCreate(      loop,  // function
+                    "SRT-0-0",  // name
+                    (void*) 4,  // parameters
+                            0,  // subframe
+                    &xHrtTask1  // handle
+            );
+    xTaskSrtCreate(loop, "SRT-0-1", (void*) 8, 0, &xHrtTask2);
+    xTaskSrtCreate(loop, "SRT-0-2", (void*) 9, 0, &xHrtTask3);
 
     /* Subframe 1 */
     xTaskSrtCreate(loop, "SRT-1-0", NULL, 1, &xHrtTask4);

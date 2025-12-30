@@ -59,10 +59,6 @@ all: $(TARGET)
 
 .SECONDEXPANSION:
 
-$(OUT)/%.o: %.c
-	@mkdir -p $(dir $@) $(DEPS)
-	$(CC) $(CFLAGS) -c $< -o $@
-
 $(OUT)/profiles/%.o: $$(call rest,%.c)
 	@mkdir -p $(dir $@) $(DEPS)
 	$(CC) -I$(PROFILES)/$(call head,$*) $(CFLAGS) -c $< -o $@
@@ -92,7 +88,7 @@ $(OUT)/%/image.elf: $(addprefix $(OUT)/%/, $(OBJECTS)) $(OUT)/%/setup.o $(OUT)/s
 $(OUT)/trace.elf: $(addprefix $(OUT)/, $(OBJECTS_TRACE)) $(OUT)/startup.o
 	$(LD) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
-$(OUT)/%/trace.elf: $(addprefix $(OUT)/, $(OBJECTS_TRACE)) $(OUT)/%/setup.o $(OUT)/startup.o
+$(OUT)/%/trace.elf: $(addprefix $(OUT)/%/, $(OBJECTS_TRACE)) $(OUT)/%/setup.o $(OUT)/startup.o
 	$(LD) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
 clean:

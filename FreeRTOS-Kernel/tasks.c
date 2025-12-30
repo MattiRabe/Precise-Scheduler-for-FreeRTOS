@@ -5241,6 +5241,26 @@ BaseType_t xTaskIncrementTick( void )
     }
     #endif
 
+    #if configENABLE_SRT_SCHEDULER
+    if(xSubframeTick == 0) {
+        
+        if(pxCurrentSRT && !xTaskIsDeleted(&pxCurrentSRT->xTCB)){
+            vTaskDelete(&pxCurrentSRT->xTCB); // should be fixed later (because in ISR)
+            xSwitchRequired = pdTRUE; 
+        }
+
+        pxCurrentSRT = pxSubframe->pxFirstSrtTask; 
+        pxResetSRT = pxCurrentSRT;
+
+        if (pxCurrentSRT) {
+            prvAddTaskToReadyList(&pxCurrentSRT->xTCB);
+            
+            xSwitchRequired = pdTRUE;
+        }
+    }
+    #endif
+
+
     traceRETURN_xTaskIncrementTick( xSwitchRequired );
 
     return xSwitchRequired;
@@ -5384,6 +5404,17 @@ BaseType_t xTaskIncrementTick( void )
     void vTaskSwitchContext( void )
     {
         traceENTER_vTaskSwitchContext();
+        #if configENABLE_SRT_SCHEDULER
+        if(&pxCurrentSRT->xTCB == pxCurrentTCB && xTaskIsDeleted(pxCurrentTCB)){
+            pxCurrentSRT = pxCurrentSRT->pxNext;
+            if(pxCurrentSRT){
+                prvAddTaskToReadyList(&pxCurrentSRT->xTCB);
+                pxResetSRT = pxCurrentSRT;
+            }
+        }
+        #endif
+
+
 
         if( uxSchedulerSuspended != ( UBaseType_t ) 0U )
         {
