@@ -495,7 +495,7 @@ uint64_t ullGetCpuTicks(void)
 
     } while (tick != xTaskGetTickCount());
 
-    return ((uint64_t)tick * load) + (load - val);
+    return ((uint64_t)tick * (load + 1)) + ((load + 1) - val);
 }
 
 
