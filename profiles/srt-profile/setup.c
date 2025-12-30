@@ -5,11 +5,11 @@
 #include "uart.h"
 #include "printf/printf.h"
 
-SRTHandle_t xHrtTask1;
-SRTHandle_t xHrtTask2;
-SRTHandle_t xHrtTask3;
-SRTHandle_t xHrtTask4;
-SRTHandle_t xHrtTask5;
+SRTHandle_t xSrtTask1;
+SRTHandle_t xSrtTask2;
+SRTHandle_t xSrtTask3;
+SRTHandle_t xSrtTask4;
+SRTHandle_t xSrtTask5;
 
 void other(void * _) {
     printf("Hello from other task!\n");
@@ -37,14 +37,14 @@ void PROFILE_setup(void) {
                     "SRT-0-0",  // name
                     (void*) 4,  // parameters
                             0,  // subframe
-                    &xHrtTask1  // handle
+                    &xSrtTask1  // handle
             );
-    xTaskSrtCreate(loop, "SRT-0-1", (void*) 8, 0, &xHrtTask2);
-    xTaskSrtCreate(loop, "SRT-0-2", (void*) 9, 0, &xHrtTask3);
+    xTaskSrtCreate(loop, "SRT-0-1", (void*) 8, 0, &xSrtTask2);
+    xTaskSrtCreate(loop, "SRT-0-2", (void*) 9, 0, &xSrtTask3);
 
     /* Subframe 1 */
-    xTaskSrtCreate(loop, "SRT-1-0", NULL, 1, &xHrtTask4);
-    xTaskSrtCreate(loop, "SRT-1-1", NULL, 1, &xHrtTask5);
+    xTaskSrtCreate(loop, "SRT-1-0", NULL, 1, &xSrtTask4);
+    xTaskSrtCreate(loop, "SRT-1-1", NULL, 1, &xSrtTask5);
 
 
     vPrintMajorSubframes();
