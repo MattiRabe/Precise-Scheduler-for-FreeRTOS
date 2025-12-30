@@ -1,5 +1,6 @@
 #include "FreeRTOS.h"
 #include <printf/printf.h>
+#include "timer.h"
 
 #define traceTASK_SWITCHED_IN() \
     printf("[TRACE] %08llu TASK %s\n", ullGetCpuTicks(), pxCurrentTCB->pcTaskName);

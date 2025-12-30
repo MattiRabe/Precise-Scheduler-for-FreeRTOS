@@ -3878,8 +3878,6 @@ void vPrintSubframesJson(void);
 #endif
 #endif
 
-uint64_t ullGetCpuTicks(void);
-
 /* ============== END ADDITIONAL PART ============== */
 
 

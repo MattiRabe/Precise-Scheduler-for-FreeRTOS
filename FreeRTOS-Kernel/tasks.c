@@ -473,32 +473,6 @@ typedef tskTCB TCB_t;
 
 /* ============== START ADDITIONAL PART :1 ============== */
 
-
-/* === SysTick registers (Cortex-M3, memory-mapped) === */
-#define SYSTICK_LOAD (*(volatile uint32_t *)0xE000E014)
-#define SYSTICK_VAL  (*(volatile uint32_t *)0xE000E018)
-
-
-uint64_t ullGetCpuTicks(void)
-{
-    uint32_t tick;
-    uint32_t val;
-    uint32_t load = SYSTICK_LOAD;
-
-    do {
-        tick = xTaskGetTickCount();
-        val  = SYSTICK_VAL;
-        
-        if (val > (load / 2)) {
-            tick++;
-        }
-
-    } while (tick != xTaskGetTickCount());
-
-    return ((uint64_t)tick * (load + 1)) + ((load + 1) - val);
-}
-
-
 // Default values for custom scheduler configs
 
 #ifndef configSTATIC_HRT_TASK_COUNT

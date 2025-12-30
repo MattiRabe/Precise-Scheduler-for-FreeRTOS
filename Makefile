@@ -42,6 +42,7 @@ RTOS_OBJ := $(RTOS_SRC:%.c=%.o)
 APP_SRC += main.c 
 APP_SRC += uart.c 
 APP_SRC += printf/printf.c 
+APP_SRC += timer.c
 
 APP_OBJ := $(APP_SRC:%.c=%.o)
 
