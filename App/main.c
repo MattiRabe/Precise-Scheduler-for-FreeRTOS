@@ -30,7 +30,7 @@ void _start(void)
 {
     PROFILE_setup();
 
-    xTaskCreateStatic(main, "main", 256, NULL, tskIDLE_PRIORITY + 1, mainStack, &mainTask);
+    // xTaskCreateStatic(main, "main", 256, NULL, tskIDLE_PRIORITY + 1, mainStack, &mainTask);
 
     /* Start scheduler */
     vTaskStartScheduler();

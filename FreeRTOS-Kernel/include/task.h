@@ -3872,6 +3872,10 @@ void vApplicationGetSrtStackMemory(StackType_t **ppxStack, uint32_t *pulStackSiz
 
 #if configENABLE_SRT_SCHEDULER || configENABLE_HRT_SCHEDULER
 void vPrintMajorSubframes(void);
+
+#if INCLUDE_vPrintSubframesJson
+void vPrintSubframesJson(void);
+#endif
 #endif
 
 uint64_t ullGetCpuTicks(void);

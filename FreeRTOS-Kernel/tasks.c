@@ -523,7 +523,7 @@ struct xHRT_TASK
     struct xHRT_TASK* pxNext;
 };
 
-PRIVILEGED_DATA static HRTTask_t* pxNextHRT;
+PRIVILEGED_DATA static HRTTask_t* pxWaitingHRT;
 PRIVILEGED_DATA static HRTTask_t* pxCurrentHRT;
 
 PRIVILEGED_DATA static HRTTask_t* pxResetHRT;
@@ -550,7 +550,8 @@ struct xSRT_TASK
 
 };
 
-PRIVILEGED_DATA static HRTTask_t* pxResetSRT;
+PRIVILEGED_DATA static SRTTask_t* pxResetSRT;
+PRIVILEGED_DATA static SRTTask_t* pxCurrentSRT;
 
 #if configKERNEL_PROVIDED_STATIC_MEMORY
 PRIVILEGED_DATA static SRTTask_t axSrtMemoryPool[configSTATIC_SRT_TASK_COUNT];
@@ -594,7 +595,7 @@ void prvInitialiseNewHrtTask(
     pxCreatedTask->ulEndTime = ulEndTime;
     pxCreatedTask->pxNext = NULL;
 
-    prvCreateStaticNoAddToReady(pcName, &pxCreatedTask->xTCB, configHRT_TASKS_PRIORITY);
+    prvCreateStaticNoAddToReady(pcName, &pxCreatedTask->xTCB, (UBaseType_t) configHRT_TASKS_PRIORITY);
 }
 #endif
 
@@ -620,7 +621,7 @@ void prvInitialiseNewSrtTask(
     pxCreatedTask->pvParameters = pvParameters;
     pxCreatedTask->pxNext = NULL;
 
-    prvCreateStaticNoAddToReady(pcName, &pxCreatedTask->xTCB, configSRT_TASKS_PRIORITY);
+    prvCreateStaticNoAddToReady(pcName, &pxCreatedTask->xTCB, (UBaseType_t) configSRT_TASKS_PRIORITY);
 }
 #endif
 
@@ -3892,13 +3893,13 @@ void vTaskStartScheduler( void )
         }
     }
 
-    HRTTask_t* pxFirstHRT = pxFirstSubframe->pxFirstHrtTask;
-    if (pxFirstHRT && pxFirstHRT->ulStartTime == 0) {
-        pxCurrentHRT = pxFirstHRT;
-        pxNextHRT = pxCurrentHRT->pxNext;
+    pxWaitingHRT = pxFirstSubframe->pxFirstHrtTask;
+    if (pxWaitingHRT && pxWaitingHRT->ulStartTime == 0) {
+        pxCurrentHRT = pxWaitingHRT;
+        pxWaitingHRT = pxWaitingHRT->pxNext;
 
-        prvResetTaskStack(&pxFirstHRT->xTCB, ulHrtStackSize, pxFirstHRT->pxTaskCode, pxFirstHRT->pvParameters);
-        prvAddTaskToReadyList(&pxFirstHRT->xTCB);
+        prvResetTaskStack(&pxCurrentHRT->xTCB, ulHrtStackSize, pxCurrentHRT->pxTaskCode, pxCurrentHRT->pvParameters);
+        prvAddNewTaskToReadyList(&pxCurrentHRT->xTCB);
     }
     #endif
 
@@ -3913,7 +3914,11 @@ void vTaskStartScheduler( void )
         }
     }
 
-    // todo: setup the first SRT to possibly run without requiring PendSV
+    pxCurrentSRT = pxFirstSubframe->pxFirstSrtTask;
+    if (pxCurrentSRT) {
+        prvResetTaskStack(&pxCurrentSRT->xTCB, ulSrtStackSize, pxCurrentSRT->pxTaskCode, pxCurrentSRT->pvParameters);
+        prvAddNewTaskToReadyList(&pxCurrentSRT->xTCB);
+    }
     #endif
 
     /* ================ END ADDITIONAL PART ================= */
@@ -4949,6 +4954,11 @@ BaseType_t xTaskCatchUpTicks( TickType_t xTicksToCatchUp )
 #endif /* INCLUDE_xTaskAbortDelay */
 /*----------------------------------------------------------*/
 
+_Bool xTaskIsDeleted(TaskHandle_t pxTask) {
+    List_t const * pxStateList = listLIST_ITEM_CONTAINER( &( pxTask->xStateListItem ) );
+    return (pxStateList == NULL || pxStateList == &xTasksWaitingTermination);
+}
+
 BaseType_t xTaskIncrementTick( void )
 {
     TCB_t * pxTCB;
@@ -5196,40 +5206,38 @@ BaseType_t xTaskIncrementTick( void )
     /* ============== START ADDITIONAL PART :2 ============== */
     #if configENABLE_SRT_SCHEDULER || configENABLE_HRT_SCHEDULER
 
+    TickType_t xSubframeNumber = xTickCount / configSUBFRAME_DURATION;
     TickType_t xSubframeTick = xTickCount % configSUBFRAME_DURATION;
-    TickType_t xSubframeNumber = (xTickCount / configSUBFRAME_DURATION) % configSUBFRAME_COUNT_PER_MAJOR;
+    TickType_t xSubframeIndex = xSubframeNumber % configSUBFRAME_COUNT_PER_MAJOR;
 
-    TickType_t xSubframeTick10 = xTickCount % configSUBFRAME_DURATION;
-    if (xSubframeTick10 == 0) xSubframeTick10 = configSUBFRAME_DURATION;
+    TickType_t xSubframeTickEnd = xSubframeTick ? xSubframeTick : configSUBFRAME_DURATION;
 
-    //printf("\nSubframe number: %lu\n", xSubframeNumber);
-    Subframe_t * pxSubframe = &axMajorSubframes[xSubframeNumber];
+    Subframe_t * pxSubframe = &axMajorSubframes[xSubframeIndex];
     #endif
 
     #if configENABLE_HRT_SCHEDULER
-    if (pxCurrentHRT && xSubframeTick10 >= pxCurrentHRT->ulEndTime) {
-        // vTaskDelete might not be totally safe from outside a task, also
-        // right now we could be deleting a task which was already deleted,
-        // we need a better way to check this and count deadline misses.
-
-        // todo: remove prints and add our own traces
-        if (xTaskGetCurrentTaskHandle() != xTaskGetIdleTaskHandle())    // if task != IDLE
-            printf("[ %lu ] %s deadline MISS! => terminated\n", xTaskGetTickCount(), pcTaskGetName(NULL));
-        vTaskDelete(&pxCurrentHRT->xTCB);
-        pxCurrentHRT = NULL;
+    BaseType_t xEndTimeReached = pxCurrentHRT && xSubframeTickEnd >= pxCurrentHRT->ulEndTime;
+    
+    if (xEndTimeReached == pdTRUE && !xTaskIsDeleted(&pxCurrentHRT->xTCB)) {
+        // printf("Deadline miss!\n"); // todo: add trace.
+        
+        vTaskDelete(&pxCurrentHRT->xTCB); // todo: avoid unwanted side effects
+        
+        xSwitchRequired = pdTRUE; // likely already done by delete.
     }
 
     if (xSubframeTick == 0) {
-        // issue: there is no systick just after the scheduler starts
-        // vTaskStartScheduler was quickly patched to setup pxNextHRT.
-        pxNextHRT = pxSubframe->pxFirstHrtTask;
+        pxWaitingHRT = pxSubframe->pxFirstHrtTask;
+        pxCurrentHRT = NULL;
     }
 
-    if (pxNextHRT && xSubframeTick >= pxNextHRT->ulStartTime) {
-        pxCurrentHRT = pxNextHRT; // should consider moving inside the "add" critical section
-        pxResetHRT = pxNextHRT; // initialisation performed on first PendSV launch
-        pxNextHRT = pxNextHRT->pxNext;
-        prvAddNewTaskToReadyList(&pxCurrentHRT->xTCB);
+    if (pxWaitingHRT && xSubframeTick >= pxWaitingHRT->ulStartTime) {
+        pxCurrentHRT = pxWaitingHRT;
+        pxResetHRT = pxWaitingHRT;
+        pxWaitingHRT = pxWaitingHRT->pxNext;
+        prvAddTaskToReadyList(&pxCurrentHRT->xTCB);
+
+        xSwitchRequired = pdTRUE;
     }
     #endif
 
@@ -5463,6 +5471,8 @@ BaseType_t xTaskIncrementTick( void )
 
         #if configENABLE_HRT_SCHEDULER
         if (pxCurrentTCB == &pxResetHRT->xTCB) {
+            // printf("HRT rest: %s %lu\n", pxCurrentTCB->pcTaskName, ulHrtStackSize); // todo: add reset trace
+
             prvResetTaskStack(pxCurrentTCB, ulHrtStackSize, pxResetHRT->pxTaskCode, pxResetHRT->pvParameters);
             pxResetHRT = NULL;
         }
@@ -5470,6 +5480,8 @@ BaseType_t xTaskIncrementTick( void )
 
         #if configENABLE_SRT_SCHEDULER
         if (pxCurrentTCB == &pxResetSRT->xTCB) {
+            // printf("SRT rest: %s %lu\n", pxCurrentTCB->pcTaskName, ulSrtStackSize); // todo: add reset trace
+           
             prvResetTaskStack(pxCurrentTCB, ulSrtStackSize, pxResetSRT->pxTaskCode, pxResetSRT->pvParameters);
             pxResetSRT = NULL;
         }
@@ -9377,6 +9389,41 @@ void vPrintMajorSubframes(void)
         #endif
     }
 }
+
+#if INCLUDE_vPrintSubframesJson
+void vPrintSubframesJson(void) {
+    printf("[");
+    for (uint32_t i = 0; i < configSUBFRAME_COUNT_PER_MAJOR; i++) {
+        
+        if (i) printf(",");
+        printf("{\"HRT\":[");
+        
+        /* ---- HRT TASKS ---- */
+        #if configENABLE_HRT_SCHEDULER
+        uint32_t hrtIndex = 0;
+        HRTTask_t* xHrtTask = axMajorSubframes[i].pxFirstHrtTask;
+        for (; xHrtTask != NULL; xHrtTask = xHrtTask->pxNext, hrtIndex++) {
+            if (hrtIndex) printf(",");
+            printf("[\"%s\",%lu,%lu]", pcTaskGetName(&xHrtTask->xTCB), xHrtTask->ulStartTime, xHrtTask->ulEndTime);
+        }
+        #endif
+        printf("],\"SRT\":[");
+
+        /* ---- SRT TASKS ---- */
+        #if configENABLE_SRT_SCHEDULER
+        uint32_t srtIndex = 0;
+        SRTTask_t* xSrtTask = axMajorSubframes[i].pxFirstSrtTask;
+        for (; xSrtTask != NULL; xSrtTask = xSrtTask->pxNext, srtIndex++) {
+            if (srtIndex) printf(",");
+            printf("\"%s\"", pcTaskGetName(&xSrtTask->xTCB));
+        }
+        #endif
+        printf("]}");
+    }
+    printf("]\n");
+}
+#endif
+
 #endif
 
 /* ============== END ADDITIONAL PART :3 ============== */

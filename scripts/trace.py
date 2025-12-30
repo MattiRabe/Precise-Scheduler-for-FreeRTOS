@@ -4,21 +4,24 @@ import asyncio
 import shutil
 
 if len(sys.argv) >= 2:
-    TARGET, DURATION = sys.argv[1], 100*25000
+    TARGET, DURATION = sys.argv[1], 20*25000
 
 def create_trace_logger(process, cpu_ticks_limit):
     async def read_output_lines(process):
         # todo: get the tasks from scheduler start
         tasks = None
+        timeslot = None
         cache = []
         async for line in process.stdout:
             line = line.decode().strip()
-            print(line)
 
             if line.startswith("[TASKS]"):
-                tasks = json.loads(line[8:])
+                parts = line[8:].split(" ")
+                timeslot = int(parts[0])
+                tasks = json.loads(parts[1])
 
-            if line.startswith("[TRACE]"):
+            elif line.startswith("[TRACE]"):
+                print(line)
                 parts = line[8:].split(" ")
                 timing = int(parts[0])
 
@@ -28,7 +31,10 @@ def create_trace_logger(process, cpu_ticks_limit):
                 if timing > cpu_ticks_limit:
                     process.terminate()
                     await process.wait()
-                    return tasks, cache
+                    return cache, tasks, timeslot
+            else:
+                print(line)
+
 
     return asyncio.create_task(read_output_lines(process))
 
@@ -63,9 +69,8 @@ async def run_capture_processes(target, cpu_ticks_limit):
 
 
 async def capture_traces():
-    tasks, trace = await run_capture_processes(TARGET, DURATION)
+    trace, tasks, timeslot = await run_capture_processes(TARGET, DURATION)
 
-    # print(trace)
 
 if __name__ == "__main__" and TARGET:
     asyncio.run(capture_traces())
