@@ -1,92 +1,200 @@
-# group7
+# 🕒 Precise Scheduler for FreeRTOS
 
+## How to run the scheduler
 
-
-## Getting started
-
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
+To run the scheduler, execute the following commands:
 
 ```
-cd existing_repo
-git remote add origin https://baltig.polito.it/eos25/group7.git
-git branch -M main
-git push -uf origin main
+make all
+make run PROFILE=custom
 ```
-
-## Integrate with your tools
-
-- [ ] [Set up project integrations](https://baltig.polito.it/eos25/group7/-/settings/integrations)
-
-## Collaborate with your team
-
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Automatically merge when pipeline succeeds](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
-
-## Test and Deploy
-
-Use the built-in continuous integration in GitLab.
-
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/index.html)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing(SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
-
-***
-
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thank you to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
 
 ## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+This project extends FreeRTOS with a **deterministic, timeline-driven scheduler** designed for real-time systems.
+The standard priority-based FreeRTOS scheduler is replaced by a **major frame / sub-frame structure**.
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+- The scheduler operates within a **major frame**, with a duration **defined at compile time** (e.g., 100 ms, 1 s).
+- Each major frame is divided into sub-frames, smaller time windows that host groups of tasks
+- Each sub-frame can contain multiple tasks with assigned timing and order.
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+Each task runs at predefined times in a global schedule, ensuring **predictable real-time** behavior and **repeatability** — without relying on dynamic priority changes.
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+### The scheduler supports two task classes:
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+#### 🧱 Hard Real-Time (HRT) tasks
+**Hard Real-Time** tasks are executed in fixed time slots within a specific sub-frame of the major frame.
+
+For each HRT task, the scheduler knows in advance: the sub-frame in which it must execute, the start time, and the end time (deadline).
+An HRT task is spawned exactly at the beginning of its assigned slot and can either:
+- run until completion if it finishes before its deadline, or
+- be forcibly terminated by the scheduler if it exceeds its end time.
+
+**N.B:** HRT tasks are **non-preemptive**, so once started, they cannot be interrupted by other tasks (except by deadline enforcement).
+
+#### 🌿 Soft Real-Time (SRT) tasks
+**Soft Real-Time** tasks are executed during the **idle time left by HRT tasks** inside each sub-frame. Note that they are scheduled in a **fixed, compile-time order** (e.g., Task_X → Task_Y → Task_Z), and can be preempted at any moment by an HRT task.
+
+**N.B:** They are intended to execute best-effort work using the CPU time not consumed by HRT tasks, so there is no guarantee of completion within a major frame.
+
+Task activation, execution order, and timing constraints are defined at compile time, enabling **predictable execution across different major frames**, meaning that at the end of each major frame the scheduler **replays the same timeline**, guaranteeing deterministic repetition. This approach follows the principles of **time-triggered architectures** and is particularly suited for systems where determinism and timing constraints are required.
+
+## User API Reference
+This section summarizes the APIs exposed to the user to configure and use the custom scheduler. The goal is to keep the interface as close as possible to standard FreeRTOS conventions, while enabling deterministic scheduling through HRT and SRT tasks.
+Each task is associated with a predefined execution model and managed entirely by the scheduler.
+
+### Hard Real-Time (HRT) Task APIs
+---
+
+```c
+BaseType_t xTaskHrtCreate(
+    TaskFunction_t pxTaskCode,
+    const char *pcName,
+    void *pvParameters,
+    uint32_t ulSubframeId,
+    uint32_t ulStartTime,
+    uint32_t ulEndTime,
+    HRTHandle_t *pxCreatedTask
+);
+```
+This API creates a **Hard Real-Time** task scheduled inside a specific sub-frame of the major frame. The task is released **exactly at ulStartTime** and must finish **before ulEndTime**. If the deadline is exceeded, the task is terminated.
+
+---
+
+```c
+BaseType_t xTaskHrtCreateStatic(
+    TaskFunction_t pxTaskCode,
+    const char *pcName,
+    void *pvParameters,
+    uint32_t ulSubframeId,
+    uint32_t ulStartTime,
+    uint32_t ulEndTime,
+    HRTTask_t *pxTaskBuffer
+);
+```
+This is the **static version** of ```xTaskHrtCreate()```, allowing the user to provide memory explicitly and avoid dynamic allocation.
+
+### Soft Real-Time (SRT) Task APIs
+---
+
+```c
+BaseType_t xTaskSrtCreate(
+    TaskFunction_t pxTaskCode,
+    const char *pcName,
+    void *pvParameters,
+    TaskHandle_t *pxCreatedTask
+);
+```
+This API creates a **Soft Real-Time** task that executes during the idle time left by HRT tasks. Note that there is no start or end time, since SRT tasks are executed only when no HRT task is active.
+
+---
+
+```
+BaseType_t xTaskSrtCreateStatic(
+    TaskFunction_t pxTaskCode,
+    const char *pcName,
+    void *pvParameters,
+    StaticTask_t *pxTaskBuffer
+);
+```
+This is the **static version** of ```xTaskSrtCreate()```, allowing the user to provide memory explicitly and avoid dynamic allocation.
+
+---
+### 🛠 Utility APIs
+
+```c
+void vPrintMajorSubframes(void);
+```
+This API prints the configured major frame, sub-frames, and associated HRT tasks. It is useful for debugging and verifying the correctness of the timeline configuration.
+
+### 🔁 Standard FreeRTOS APIs (Unmodified)
+The following APIs **have not been modified** but are required to run the system correctly:
+
+```c
+void vTaskStartScheduler(void);
+void vTaskDelete(TaskHandle_t xTaskToDelete);
+```
+
+## Scheduler Configuration Macros
+| Category      | Purpose                   | Macros                                                                                  |
+| ------------- | ------------------------- | --------------------------------------------------------------------------------------- |
+| HRT Scheduler | Enable HRT support        | `configENABLE_HRT_SCHEDULER`                                                            |
+| SRT Scheduler | Enable SRT support        | `configENABLE_SRT_SCHEDULER`                                                            |
+| Timeline      | Major/Sub-frame structure | `configSUBFRAME_COUNT_PER_MAJOR`, `configSUBFRAME_DURATION`                             |
+| HRT Tasks     | Static allocation & stack | `configSTATIC_HRT_TASK_COUNT`, `configHRT_TASKS_STACK_SIZE`, `configHRT_TASKS_PRIORITY` |
+| SRT Tasks     | Static allocation & stack | `configSTATIC_SRT_TASK_COUNT`, `configSRT_TASKS_STACK_SIZE`, `configSRT_TASKS_PRIORITY` |
+
+---
+
+### Example Configuration
+
+```c
+void PROFILE_setup(void)
+{
+    /* Create HRT tasks */
+    xTaskHrtCreate(
+        prvHrtTaskSimulateWork,
+        "HRT_Control",
+        NULL,
+        0,      /* Subframe ID */
+        0,      /* Start time */
+        5,      /* End time */
+        NULL
+    );
+
+    xTaskHrtCreate(
+        prvHrtTaskSimulateWork,
+        "HRT_Actuator",
+        NULL,
+        0,
+        5,
+        10,
+        NULL
+    );
+
+    /* Create SRT task */
+    xTaskSrtCreate(
+        prvSrtTaskSimulateWork,
+        "SRT_Background",
+        NULL,
+        NULL
+    );
+
+    /* Print configured timeline */
+    vPrintMajorSubframes();
+
+    /* Start the scheduler */
+    vTaskStartScheduler();
+}
+```
+
+### 📤 Example Output
+
+```text
+[ 0 ] HRT_Control START
+[ 3 ] HRT_Control END
+[ 3 ] HRT_Actuator START
+[ 7 ] HRT_Actuator END
+
+[ 7 ] SRT_Background START
+[ 9 ] SRT_Background END
+
+[ 10 ] HRT_Estimation START
+[ 14 ] HRT_Estimation END
+[ 14 ] HRT_Safety START
+[ 16 ] HRT_Safety deadline MISS! => terminated
+```
 
 ## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+This project is developed as part of a university assignment.
+For support or questions, please use direct communication with the project authors for academic-related questions.
+For support regarding usage details, please refer to the full documentation provided within the repository.
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+## Authors
+- Stefano Falcetta (s348753)
+- Cristian Sapia (s349451)
+- Stefano Calandrella (s362143)
+- Mattia Rabezzana (s358702)
 
 ## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+This project is released under the **MIT License**.
+See the ```LICENSE``` file in the repository for details.
