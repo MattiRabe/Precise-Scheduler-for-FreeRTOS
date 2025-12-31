@@ -108,7 +108,7 @@ commands
   set $interrupted_task = ((uint32_t *) $psp)[6]
   updateReturnBreak $interrupted_task
   
-  if xTickCount == $systick_limit - 1
+  if $cpu_ticks >= $systick_limit * (*$SysTick_LOAD_PTR +1)
     printf "[GDB] COMPLETED simulation time.\n"
     quit
   else

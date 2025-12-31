@@ -9259,7 +9259,7 @@ SRTHandle_t xTaskSrtCreateStatic(
     uint32_t ulSubframeId,
     SRTTask_t* const pxTaskBuffer
 ) {
-    SRTHandle_t xTaskReturn;
+    SRTHandle_t xTaskReturn = NULL;
     prvCreateSrtTask(pxTaskCode, pcName, pvParameters, ulSubframeId, pxTaskBuffer, &xTaskReturn);
     return xTaskReturn;
 }
@@ -9330,7 +9330,7 @@ HRTHandle_t xTaskHrtCreateStatic(
     uint32_t ulEndTime,
     HRTTask_t* const pxTaskBuffer
 ) {
-    HRTHandle_t xTaskReturn;
+    HRTHandle_t xTaskReturn = NULL;
     prvCreateHrtTask(pxTaskCode, pcName, pvParameters, ulSubframeId, ulStartTime, ulEndTime, pxTaskBuffer, &xTaskReturn);
     return xTaskReturn;
 }

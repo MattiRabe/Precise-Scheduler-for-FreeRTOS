@@ -1,4 +1,3 @@
-#include "FreeRTOS.h"
 #include <printf/printf.h>
 #include "timer.h"
 

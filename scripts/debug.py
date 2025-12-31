@@ -3,7 +3,7 @@ import asyncio
 import shutil
 
 if len(sys.argv) >= 2:
-    TARGET, DURATION = sys.argv[1], 160
+    TARGET, DURATION = sys.argv[1], 120
 
 def create_logger(process, reader):
     async def read_output_lines(process):
@@ -60,9 +60,14 @@ def gdb_log(line):
             return None
 
         parts = line[6:].split(" ") + ["N/A"]
-        if parts[1] in ("SysTick", "PendSV", "TASK", "PENDSVSET"):
-            event = parts[2] if parts[1] == "TASK" else parts[1]
-            return (int(parts[0]), event)
+        parts = line[6:].split(" ")
+
+        if parts[1] == "TASK":
+            task = parts[2] if len(parts)==3 else "N/A"
+            return (int(parts[0]), "TASK", task)
+    
+        if parts[1] in ("SysTick", "PendSV", "PENDSVSET"):
+            return (int(parts[0]), parts[1])
         
         if parts[0] in ("STARTED", "COMPLETED"):
             print(line)
@@ -84,19 +89,29 @@ async def run_capture_processes(target, cpu_ticks_limit):
     except:
         qemu.kill()
 
-def task_interrupt_ratio(events): # ChatGPT generated
+def task_interrupt_ratio(events):
     task = 0
     interrupt = 0
-    for i in range(len(events) - 1):
-        start, name = events[i]
-        next_time, _ = events[i + 1]
-        duration = next_time - start
-        if name in ("SysTick", "PendSV"):
-            interrupt += duration
+    for start, name, end in events:
+        if name not in ("PendSV", "SysTick"):
+            task += end - start
         else:
-            task += duration
+            interrupt += end - start
     return task, interrupt, task + interrupt
 
+def compute_end_times(data):
+    gantt_data = []
+    for event, next_event in zip(data[:-1], data[1:]):
+        end = next_event[0]
+        start = event[0]
+        
+        if event[1] in ("SysTick", "PendSV", "TASK"):
+            name = event[2] if event[1] == "TASK" else event[1]
+            gantt_data.append((start, name, end))
+        else:
+            gantt_data.append((start, event[1], start))
+            
+    return gantt_data
 
 async def capture_traces():
     gdb, _ = await run_capture_processes(TARGET, DURATION)
@@ -104,12 +119,16 @@ async def capture_traces():
     if gdb[0] != "STARTED" and gdb[-1] != "COMPLETED":
         return None
 
-    # print(gdb[1:-1])
+    gantt_data = compute_end_times(gdb[1:-1])
 
-    task, interrupt, total = task_interrupt_ratio(gdb[1:-1])
+    if __name__ == "__main__":
+        for line in gantt_data:
+            print(line)
+
+    task, interrupt, total = task_interrupt_ratio(gantt_data)
     print(f"Task: {task} ({task/total*100:.2f}%), ISR: {interrupt} ({interrupt/total*100:.2f}%)")
 
-    return gdb[1:-1]
-    
+    return gantt_data
+
 if __name__ == "__main__" and TARGET:
-    log = asyncio.run(capture_traces())
+    asyncio.run(capture_traces())

@@ -1,15 +1,16 @@
 import json
 import sys
 import asyncio
-import shutil
+
+from graph import plot_gantt
 
 if len(sys.argv) >= 2:
-    TARGET, DURATION = sys.argv[1], 20*25000
+    TARGET, MAJORS = sys.argv[1], 8
 
-def create_trace_logger(process, cpu_ticks_limit):
+def create_trace_logger(process, majors_limit):
     async def read_output_lines(process):
-        # todo: get the tasks from scheduler start
-        tasks = None
+        cpu_tick_limit = 0
+        subframes = None
         timeslot = None
         cache = []
         async for line in process.stdout:
@@ -18,33 +19,33 @@ def create_trace_logger(process, cpu_ticks_limit):
             if line.startswith("[TASKS]"):
                 parts = line[8:].split(" ")
                 timeslot = int(parts[0])
-                tasks = json.loads(parts[1])
+                subframes = json.loads(parts[1])
+                
+                major = timeslot*len(subframes)
+                cpu_tick_limit = 25000*major*majors_limit
 
             elif line.startswith("[TRACE]"):
-                print(line)
                 parts = line[8:].split(" ")
                 timing = int(parts[0])
+                ended = parts[1].endswith("END")
 
                 if parts[1].startswith("TASK"):
-                    cache.append((timing, parts[1], parts[2]))
+                    cache.append((timing, parts[2], ended))
 
-                if timing > cpu_ticks_limit:
+                if parts[1].startswith("SysTick"):
+                    cache.append((timing, "SysTick", ended))
+                
+                if timing >= cpu_tick_limit:
                     process.terminate()
                     await process.wait()
-                    return cache, tasks, timeslot
+                    
+                    trace = compute_end_times(cache)
+                    return trace, subframes, timeslot
             else:
                 print(line)
 
-
     return asyncio.create_task(read_output_lines(process))
 
-
-def pick_gdb_executable() -> str:
-    # If debian -> gdb-multiarch, on Arch -> gdb
-    for exe in ("gdb-multiarch", "gdb"):
-        if shutil.which(exe):
-            return exe
-    raise FileNotFoundError("Neither 'gdb-multiarch' nor 'gdb' found in PATH")
 
 async def create_qemu_process(target):
     return await asyncio.create_subprocess_exec(
@@ -58,19 +59,38 @@ async def create_qemu_process(target):
         stderr=asyncio.subprocess.STDOUT)
 
 
-async def run_capture_processes(target, cpu_ticks_limit):
+def compute_end_times(data):
+    gantt_data = []
+    active_index = {}
+    for time, name, ended in data:
+        if ended:
+            index = active_index.pop(name, None)
+            if index is not None:
+                start, index_name = gantt_data[index]
+                assert index_name == name
+                gantt_data[index] = (start, name, time)
+        else:
+            active_index[name] = len(gantt_data)
+            gantt_data.append((time, name))
+
+    last_time = data[-1][0]
+
+    return [x if len(x) == 3 else (*x, last_time) for x in gantt_data]
+
+async def run_capture_processes(target, major_cycles_limit):
     qemu = await create_qemu_process(target)
-    qemu_reader = create_trace_logger(qemu, cpu_ticks_limit)
+    qemu_reader = create_trace_logger(qemu, major_cycles_limit)
 
     try:
         return await qemu_reader
     except:
         qemu.kill()
 
+async def plot_gantt_traces():
+    trace, _, _ = await run_capture_processes(TARGET, MAJORS)
 
-async def capture_traces():
-    trace, tasks, timeslot = await run_capture_processes(TARGET, DURATION)
+    plot_gantt(trace, splits=MAJORS)
 
 
 if __name__ == "__main__" and TARGET:
-    asyncio.run(capture_traces())
+    asyncio.run(plot_gantt_traces())
