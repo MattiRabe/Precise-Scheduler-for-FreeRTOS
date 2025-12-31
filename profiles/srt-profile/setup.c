@@ -5,24 +5,19 @@
 #include "uart.h"
 #include "printf/printf.h"
 
-SRTHandle_t xSrtTask1;
-SRTHandle_t xSrtTask2;
-SRTHandle_t xSrtTask3;
-SRTHandle_t xSrtTask4;
-SRTHandle_t xSrtTask5;
+SRTHandle_t xSrtTask1, xSrtTask2, xSrtTask3, xSrtTask4, xSrtTask5;
 
 void other(void * _) {
     printf("Hello from other task!\n");
 
-    while (1) {}
+    while(1){}
 }
 
 static uint32_t ulSeedSRT = 67890;
 
-static uint32_t prvLcgNext(uint32_t *pulSeed)
+static uint32_t prvLcgNext(uint32_t ulSeedTask)
 {
-    *pulSeed = (*pulSeed * 1103515245U + 12345U) & 0x7FFFFFFFU;
-    return *pulSeed;
+    return (ulSeedTask * 1103515245U + 12345U) & 0x7FFFFFFFU;
 }
 
 /**
@@ -39,7 +34,7 @@ static void prvSrtTaskSimulateWork(void *pvParameters)
     printf("[ %lu ] %s START\n", xStartTick, pcTaskGetName(NULL));
     
     // Simple LCG
-    uint32_t ulSeed = prvLcgNext(&ulSeedSRT);
+    uint32_t ulSeed = prvLcgNext(ulSeedSRT);
 
     uint32_t ulRandom = ulSeed;
     if (ulRandom == 0) ulRandom = 1;    // avoid ulRandom = 0
