@@ -16,21 +16,22 @@ void SystemInit(void) {
     UART_init();
 }
 
-__attribute__((weak)) void PROFILE_setup(void) {}
-
-
 void main(void * _) {
     UART_printf("Hello world!\n");
 
     vTaskDelete(NULL);
 }
 
+__attribute__((weak)) void PROFILE_setup(void) {
 
-void _start(void)
-{
+    uint8_t x = ucPortCountLeadingZeros(rand() & 0x7FFFFFFF);
+
+    xTaskCreateStatic(main, "main", 256, NULL, tskIDLE_PRIORITY + 1, mainStack, &mainTask);
+}
+
+void _start(void) {
+    /* Create profile tasks */
     PROFILE_setup();
-
-    // xTaskCreateStatic(main, "main", 256, NULL, tskIDLE_PRIORITY + 1, mainStack, &mainTask);
 
     /* Start scheduler */
     vTaskStartScheduler();

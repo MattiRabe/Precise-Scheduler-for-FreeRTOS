@@ -56,8 +56,6 @@ static void prvHrtTaskSimulateWork(void *pvParameters)
     }
 
     printf("[ %lu ] %s END\n", xTaskGetTickCount(), pcTaskGetName(NULL));
-    
-    vTaskDelete(NULL);
 }
 
 /**
@@ -97,8 +95,6 @@ static void prvSrtTaskSimulateWork(void *pvParameters)
     }
 
     printf("[ %lu ] %s END\n", xTaskGetTickCount(), pcTaskGetName(NULL));
-    
-    vTaskDelete(NULL);
 }
 
 void PROFILE_setup(void) {

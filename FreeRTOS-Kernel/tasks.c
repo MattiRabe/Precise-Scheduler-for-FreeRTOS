@@ -536,6 +536,9 @@ PRIVILEGED_DATA static StackType_t *pxSrtStack;
 PRIVILEGED_DATA static uint32_t ulSrtStackSize;
 #endif
 
+#ifndef traceTASK_DEADLINE_MISS
+#define traceTASK_DEADLINE_MISS(pxTask) do { } while (0)
+#endif
 
 // Private headers:
 
@@ -2366,6 +2369,56 @@ static void prvInitialiseNewTask( TaskFunction_t pxTaskCode,
 
 #endif /* #if ( ( configUSE_TRACE_FACILITY == 1 ) && ( configUSE_STATS_FORMATTING_FUNCTIONS > 0 ) ) */
 /*-----------------------------------------------------------*/
+#ifdef configENABLE_HRT_SCHEDULER
+void prvInitHrtTask(HRTTask_t* task) {
+    task->pxTaskCode(task->pvParameters);
+    taskENTER_CRITICAL();
+    prvTerminateTask(&task->xTCB);
+    taskEXIT_CRITICAL();
+    taskYIELD_WITHIN_API();
+}
+#endif
+
+#ifdef configENABLE_SRT_SCHEDULER
+void prvInitSrtTask(SRTTask_t* task) {
+    task->pxTaskCode(task->pvParameters);
+    taskENTER_CRITICAL();
+    prvTerminateTask(&task->xTCB);
+    taskEXIT_CRITICAL();
+    taskYIELD_WITHIN_API();
+}
+#endif
+
+#ifdef configENABLE_SRT_SCHEDULER || configENABLE_HRT_SCHEDULER
+void prvTerminateTask(TCB_t* pxTCB) // copied from vTaskDelete error if we got more than 1 cores 
+{
+    /* Remove task from the ready/delayed list. */
+    if( uxListRemove( &( pxTCB->xStateListItem ) ) == ( UBaseType_t ) 0 )
+    {
+        taskRESET_READY_PRIORITY( pxTCB->uxPriority );
+    }
+    else
+    {
+        mtCOVERAGE_TEST_MARKER();
+    }
+
+    /* Increment the uxTaskNumber also so kernel aware debuggers can
+        * detect that the task lists need re-generating.  This is done before
+        * portPRE_TASK_DELETE_HOOK() as in the Windows port that macro will
+        * not return. */
+    uxTaskNumber++;
+
+    /* If the task is running (or yielding), we must add it to the
+        * termination list so that an idle task can delete it when it is
+        * no longer running. */
+
+    --uxCurrentNumberOfTasks;
+
+    traceTASK_DELETE( pxTCB );
+
+    // Never reset the next expected unblock time (waiting state not supported)
+}
+#endif
 
 #if ( INCLUDE_vTaskDelete == 1 )
 
@@ -3872,7 +3925,7 @@ void vTaskStartScheduler( void )
         pxCurrentHRT = pxWaitingHRT;
         pxWaitingHRT = pxWaitingHRT->pxNext;
 
-        prvResetTaskStack(&pxCurrentHRT->xTCB, ulHrtStackSize, pxCurrentHRT->pxTaskCode, pxCurrentHRT->pvParameters);
+        prvResetTaskStack(&pxCurrentHRT->xTCB, ulHrtStackSize, prvInitHrtTask, pxCurrentHRT);
         prvAddNewTaskToReadyList(&pxCurrentHRT->xTCB);
     }
     #endif
@@ -3890,7 +3943,7 @@ void vTaskStartScheduler( void )
 
     pxCurrentSRT = pxFirstSubframe->pxFirstSrtTask;
     if (pxCurrentSRT) {
-        prvResetTaskStack(&pxCurrentSRT->xTCB, ulSrtStackSize, pxCurrentSRT->pxTaskCode, pxCurrentSRT->pvParameters);
+        prvResetTaskStack(&pxCurrentSRT->xTCB, ulSrtStackSize, prvInitSrtTask, pxCurrentSRT);
         prvAddNewTaskToReadyList(&pxCurrentSRT->xTCB);
     }
     #endif
@@ -4928,9 +4981,8 @@ BaseType_t xTaskCatchUpTicks( TickType_t xTicksToCatchUp )
 #endif /* INCLUDE_xTaskAbortDelay */
 /*----------------------------------------------------------*/
 
-_Bool xTaskIsDeleted(TaskHandle_t pxTask) {
-    List_t const * pxStateList = listLIST_ITEM_CONTAINER( &( pxTask->xStateListItem ) );
-    return (pxStateList == NULL || pxStateList == &xTasksWaitingTermination);
+_Bool xTaskIsTerminated(TaskHandle_t pxTask) {
+    return listLIST_ITEM_CONTAINER( &( pxTask->xStateListItem ) ) == NULL;
 }
 
 BaseType_t xTaskIncrementTick( void )
@@ -5192,12 +5244,11 @@ BaseType_t xTaskIncrementTick( void )
     #if configENABLE_HRT_SCHEDULER
     BaseType_t xEndTimeReached = pxCurrentHRT && xSubframeTickEnd >= pxCurrentHRT->ulEndTime;
     
-    if (xEndTimeReached == pdTRUE && !xTaskIsDeleted(&pxCurrentHRT->xTCB)) {
-        // printf("Deadline miss!\n"); // todo: add trace.
+    if (xEndTimeReached == pdTRUE && !xTaskIsTerminated(&pxCurrentHRT->xTCB)) {
+        traceTASK_DEADLINE_MISS(&pxCurrentHRT->xTCB);
         
-        vTaskDelete(&pxCurrentHRT->xTCB); // todo: avoid unwanted side effects
-        
-        xSwitchRequired = pdTRUE; // likely already done by delete.
+        prvTerminateTask(&pxCurrentHRT->xTCB);
+        xSwitchRequired = pdTRUE;
     }
 
     if (xSubframeTick == 0) {
@@ -5218,8 +5269,8 @@ BaseType_t xTaskIncrementTick( void )
     #if configENABLE_SRT_SCHEDULER
     if(xSubframeTick == 0) {
         
-        if(pxCurrentSRT && !xTaskIsDeleted(&pxCurrentSRT->xTCB)){
-            vTaskDelete(&pxCurrentSRT->xTCB); // should be fixed later (because in ISR)
+        if(pxCurrentSRT && !xTaskIsTerminated(&pxCurrentSRT->xTCB)){
+            prvTerminateTask(&pxCurrentSRT->xTCB);
             xSwitchRequired = pdTRUE; 
         }
 
@@ -5379,7 +5430,7 @@ BaseType_t xTaskIncrementTick( void )
     {
         traceENTER_vTaskSwitchContext();
         #if configENABLE_SRT_SCHEDULER
-        if(&pxCurrentSRT->xTCB == pxCurrentTCB && xTaskIsDeleted(pxCurrentTCB)){
+        if(&pxCurrentSRT->xTCB == pxCurrentTCB && xTaskIsTerminated(pxCurrentTCB)){
             pxCurrentSRT = pxCurrentSRT->pxNext;
             if(pxCurrentSRT){
                 prvAddTaskToReadyList(&pxCurrentSRT->xTCB);
@@ -5478,7 +5529,7 @@ BaseType_t xTaskIncrementTick( void )
         if (pxCurrentTCB == &pxResetHRT->xTCB) {
             // printf("HRT rest: %s %lu\n", pxCurrentTCB->pcTaskName, ulHrtStackSize); // todo: add reset trace
 
-            prvResetTaskStack(pxCurrentTCB, ulHrtStackSize, pxResetHRT->pxTaskCode, pxResetHRT->pvParameters);
+            prvResetTaskStack(pxCurrentTCB, ulHrtStackSize, prvInitHrtTask, pxResetHRT);
             pxResetHRT = NULL;
         }
         #endif
@@ -5487,7 +5538,7 @@ BaseType_t xTaskIncrementTick( void )
         if (pxCurrentTCB == &pxResetSRT->xTCB) {
             // printf("SRT rest: %s %lu\n", pxCurrentTCB->pcTaskName, ulSrtStackSize); // todo: add reset trace
            
-            prvResetTaskStack(pxCurrentTCB, ulSrtStackSize, pxResetSRT->pxTaskCode, pxResetSRT->pvParameters);
+            prvResetTaskStack(pxCurrentTCB, ulSrtStackSize, prvInitSrtTask, pxResetSRT);
             pxResetSRT = NULL;
         }
         #endif

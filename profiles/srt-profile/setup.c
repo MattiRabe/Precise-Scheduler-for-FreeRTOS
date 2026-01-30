@@ -58,7 +58,6 @@ static void prvSrtTaskSimulateWork(void *pvParameters)
 
     printf("[ %lu ] %s END\n", xTaskGetTickCount(), pcTaskGetName(NULL));
     
-    vTaskDelete(NULL);
 }
 
 extern TaskHandle_t pxCurrentTCB;

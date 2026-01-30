@@ -19,3 +19,6 @@
     printf("[TASKS] %lu ", configSUBFRAME_DURATION); vPrintSubframesJson();
 
 #define INCLUDE_vPrintSubframesJson 1
+
+#define traceTASK_DEADLINE_MISS(task) \
+    printf("Deadline miss!\n");
