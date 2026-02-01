@@ -2369,7 +2369,7 @@ static void prvInitialiseNewTask( TaskFunction_t pxTaskCode,
 
 #endif /* #if ( ( configUSE_TRACE_FACILITY == 1 ) && ( configUSE_STATS_FORMATTING_FUNCTIONS > 0 ) ) */
 /*-----------------------------------------------------------*/
-#ifdef configENABLE_HRT_SCHEDULER
+#if configENABLE_HRT_SCHEDULER
 void prvInitHrtTask(HRTTask_t* task) {
     task->pxTaskCode(task->pvParameters);
     taskENTER_CRITICAL();
@@ -2379,7 +2379,7 @@ void prvInitHrtTask(HRTTask_t* task) {
 }
 #endif
 
-#ifdef configENABLE_SRT_SCHEDULER
+#if configENABLE_SRT_SCHEDULER
 void prvInitSrtTask(SRTTask_t* task) {
     task->pxTaskCode(task->pvParameters);
     taskENTER_CRITICAL();
@@ -2389,7 +2389,7 @@ void prvInitSrtTask(SRTTask_t* task) {
 }
 #endif
 
-#ifdef configENABLE_SRT_SCHEDULER || configENABLE_HRT_SCHEDULER
+#if configENABLE_SRT_SCHEDULER || configENABLE_HRT_SCHEDULER
 void prvTerminateTask(TCB_t* pxTCB) // copied from vTaskDelete error if we got more than 1 cores 
 {
     /* Remove task from the ready/delayed list. */

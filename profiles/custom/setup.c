@@ -20,14 +20,6 @@ void loop(void * _) {
     while(1){}    
 }
 
-static uint32_t ulSeedHRT = 12345;
-static uint32_t ulSeedSRT = 67890;
-
-static uint32_t prvLcgNext(uint32_t ulSeedTask)
-{
-    return (ulSeedTask * 1103515245U + 12345U) & 0x7FFFFFFFU;
-}
-
 /**
  * @brief Generic work simulation function for HRT tasks
  * Uses simple LCG for random duration generation
@@ -45,9 +37,8 @@ static void prvHrtTaskSimulateWork(void *pvParameters)
     // Compute max duration
     uint32_t ulMaxDuration = pxTask->ulEndTime - pxTask->ulStartTime;
     
-    // Random duration between 1 and ulMaxDuration (never 0)
-    uint32_t ulSeed = prvLcgNext(ulSeedHRT);
-    uint32_t ulRandomDuration = 1 + (ulSeed % ulMaxDuration);
+    // Random duration between 0 and ulMaxDuration
+    uint32_t ulRandomDuration = rand() % ulMaxDuration;
     
     // Busy-waiting for random duration
     TickType_t xEndTime = xStartTick + ulRandomDuration;
@@ -71,10 +62,7 @@ static void prvSrtTaskSimulateWork(void *pvParameters)
 
     printf("[ %lu ] %s START\n", xStartTick, pcTaskGetName(NULL));
     
-    // Simple LCG
-    uint32_t ulSeed = prvLcgNext(ulSeedSRT);
-
-    uint32_t ulRandom = ulSeed;
+    uint32_t ulRandom = rand();
     if (ulRandom == 0) ulRandom = 1;    // avoid ulRandom = 0
 
     // Use CLZ to obtain a well-distributed workload

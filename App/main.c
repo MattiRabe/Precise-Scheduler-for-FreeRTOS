@@ -9,6 +9,14 @@
 
 inline void putchar_(char c) { UART_putchar(c); }
 
+static uint32_t uxRandState = 1;
+
+int rand(void)
+{
+    uxRandState = (uxRandState * 1103515245U + 12345U) & 0x7FFFFFFFU;
+    return (int) uxRandState;
+}
+
 static StaticTask_t mainTask;
 static StackType_t mainStack[256];
 
