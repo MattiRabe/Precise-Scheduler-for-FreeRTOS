@@ -42,7 +42,6 @@ void _start(void) {
     /* Create profile tasks */
     PROFILE_setup();
 
-    //PROFILE_single_hrt();
     /* Start scheduler */
     vTaskStartScheduler();
 
