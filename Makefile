@@ -2,6 +2,7 @@ APP = App
 RTOS = FreeRTOS-Kernel
 CONFIG = config
 PROFILES = profiles
+TESTS = profiles
 
 OUT := output
 TARGET_DIR := $(OUT)$(if $(PROFILE),/$(PROFILES)/$(PROFILE))
@@ -45,10 +46,8 @@ APP_SRC += printf/printf.c
 APP_SRC += timer.c
 
 APP_OBJ := $(APP_SRC:%.c=%.o) startup.o
-APP_OBJ_OUT := $(addprefix $(OUT)/,$(APP_OBJ))
 
-OBJ := $(RTOS_OBJ) tasks.o
-OBJ_TRACE := $(RTOS_OBJ) tasks_trace.o
+COMMON_OUT := $(addprefix $(OUT)/,$(APP_OBJ) $(RTOS_OBJ))
 
 head = $(firstword $(subst /, ,$1))
 rest = $(subst $(firstword $(subst /, ,$1))/,,$1)
@@ -59,19 +58,17 @@ all: $(TARGET)
 
 .SECONDARY:
 
-.SECONDEXPANSION:
-
-$(OUT)/$(PROFILES)/%.o: $$(call rest,%.c)
+$(OUT)/%/tasks.o: $(RTOS)/tasks.c
 	@mkdir -p $(dir $@) $(DEPS)
-	$(CC) -I$(PROFILES)/$(call head,$*) $(CFLAGS) -c $< -o $@
+	$(CC) -I$* $(CFLAGS) -c $< -o $@
 
 $(OUT)/tasks_trace.o: $(RTOS)/tasks.c
 	@mkdir -p $(dir $@) $(DEPS)
 	$(CC) -include TracingConfig.h $(CFLAGS) -c $< -o $@
 
-$(OUT)/$(PROFILES)/%/tasks_trace.o: $(RTOS)/tasks.c
+$(OUT)/%/tasks_trace.o: $(RTOS)/tasks.c
 	@mkdir -p $(dir $@) $(DEPS)
-	$(CC) -include TracingConfig.h -I$(PROFILES)/$* $(CFLAGS) -c $< -o $@
+	$(CC) -include TracingConfig.h -I$* $(CFLAGS) -c $< -o $@
 
 $(OUT)/%.o: %.s
 	@mkdir -p $(dir $@) $(DEPS)
@@ -81,16 +78,16 @@ $(OUT)/%.o: %.c
 	@mkdir -p $(dir $@) $(DEPS)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(OUT)/image.elf: $(addprefix $(OUT)/, $(OBJ)) $(APP_OBJ_OUT)
+$(OUT)/image.elf: $(OUT)/tasks.o $(COMMON_OUT)
 	$(LD) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
-$(OUT)/%/image.elf: $(addprefix $(OUT)/%/, $(OBJ)) $(OUT)/%/setup.o $(APP_OBJ_OUT)
+$(OUT)/trace.elf: $(OUT)/tasks_trace.o $(COMMON_OUT)
 	$(LD) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
-$(OUT)/trace.elf: $(addprefix $(OUT)/, $(OBJ_TRACE)) $(APP_OBJ_OUT)
+$(OUT)/%/image.elf: $(OUT)/%/tasks.o $(OUT)/%/setup.o $(COMMON_OUT)
 	$(LD) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
-$(OUT)/%/trace.elf: $(addprefix $(OUT)/%/, $(OBJ_TRACE)) $(OUT)/%/setup.o $(APP_OBJ_OUT)
+$(OUT)/%/trace.elf: $(OUT)/%/tasks_trace.o $(OUT)/%/setup.o $(COMMON_OUT)
 	$(LD) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
 clean:
@@ -111,12 +108,15 @@ trace_run: $(TARGET_TRACE)
 trace: $(TARGET_TRACE)
 	python3 scripts/trace.py $(TARGET_TRACE)
 
-TEST_SUBDIRS := $(wildcard $(PROFILES)/*)
+TEST_SUBDIRS := $(wildcard $(TESTS)/T*)
 TEST_TARGETS := $(foreach dir,$(TEST_SUBDIRS),$(OUT)/$(dir)/trace.elf)
 
 test: $(TEST_TARGETS)
-	@echo "Run testing on binaries... $^"
+	@python3 scripts/testing.py $^
+
+profile:
+	@python3 scripts/profile.py
 
 -include $(wildcard $(DEPS)/**.d)
 
-.PHONY: all clean run graph debug
+.PHONY: all clean run graph debug profile

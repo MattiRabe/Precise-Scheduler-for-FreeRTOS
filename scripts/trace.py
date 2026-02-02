@@ -7,7 +7,7 @@ from graph import plot_gantt
 if len(sys.argv) >= 2:
     TARGET, MAJORS = sys.argv[1], 8
 
-def create_trace_logger(process, majors_limit):
+def create_trace_logger(process, majors_limit, printing):
     async def read_output_lines(process):
         cpu_tick_limit = 0
         subframes = None
@@ -41,7 +41,7 @@ def create_trace_logger(process, majors_limit):
                     
                     trace = compute_end_times(cache)
                     return trace, subframes, timeslot
-            else:
+            elif printing:
                 print(line)
 
     return asyncio.create_task(read_output_lines(process))
@@ -77,9 +77,9 @@ def compute_end_times(data):
 
     return [x if len(x) == 3 else (*x, last_time) for x in gantt_data]
 
-async def run_capture_processes(target, major_cycles_limit):
+async def run_capture_processes(target, major_cycles_limit, printing=False):
     qemu = await create_qemu_process(target)
-    qemu_reader = create_trace_logger(qemu, major_cycles_limit)
+    qemu_reader = create_trace_logger(qemu, major_cycles_limit, printing)
 
     try:
         return await qemu_reader
@@ -87,7 +87,7 @@ async def run_capture_processes(target, major_cycles_limit):
         qemu.kill()
 
 async def plot_gantt_traces():
-    trace, _, _ = await run_capture_processes(TARGET, MAJORS)
+    trace, _, _ = await run_capture_processes(TARGET, MAJORS, True)
 
     plot_gantt(trace, splits=MAJORS)
 
