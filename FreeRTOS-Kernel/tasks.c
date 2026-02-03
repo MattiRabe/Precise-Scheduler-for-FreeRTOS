@@ -473,16 +473,6 @@ typedef tskTCB TCB_t;
 
 /* ============== START ADDITIONAL PART :1 ============== */
 
-// Default values for custom scheduler configs
-
-#ifndef configSTATIC_HRT_TASK_COUNT
-#define configSTATIC_HRT_TASK_COUNT 0
-#endif
-
-#ifndef configSTATIC_SRT_TASK_COUNT
-#define configSTATIC_SRT_TASK_COUNT 0
-#endif
-
 #if configENABLE_HRT_SCHEDULER // HRT STATIC DATA:
 
 struct xHRT_TASK
@@ -502,11 +492,6 @@ PRIVILEGED_DATA static HRTTask_t* pxCurrentHRT;
 
 PRIVILEGED_DATA static HRTTask_t* pxResetHRT;
 
-#if configKERNEL_PROVIDED_STATIC_MEMORY
-PRIVILEGED_DATA static HRTTask_t axHrtMemoryPool[configSTATIC_HRT_TASK_COUNT];
-PRIVILEGED_DATA static uint32_t ulHrtIndex = 0;
-#endif
-
 PRIVILEGED_DATA static StackType_t *pxHrtStack;
 PRIVILEGED_DATA static uint32_t ulHrtStackSize;
 #endif
@@ -515,22 +500,17 @@ PRIVILEGED_DATA static uint32_t ulHrtStackSize;
 
 struct xSRT_TASK
 {
-    TCB_t xTCB;          // to not require malloc or the user to provide input for memory allocation
+    TCB_t xTCB;
 
     TaskFunction_t pxTaskCode;
     void* pvParameters;
 
-    struct xSRT_TASK* pxNext;   // added to singly linked list to next xSRT_TASK
+    struct xSRT_TASK* pxNext;   // added for singly linked list to next xSRT_TASK
 
 };
 
 PRIVILEGED_DATA static SRTTask_t* pxResetSRT;
 PRIVILEGED_DATA static SRTTask_t* pxCurrentSRT;
-
-#if configKERNEL_PROVIDED_STATIC_MEMORY
-PRIVILEGED_DATA static SRTTask_t axSrtMemoryPool[configSTATIC_SRT_TASK_COUNT];
-PRIVILEGED_DATA static uint32_t ulSrtIndex = 0;
-#endif
 
 PRIVILEGED_DATA static StackType_t *pxSrtStack;
 PRIVILEGED_DATA static uint32_t ulSrtStackSize;
@@ -546,19 +526,9 @@ void prvCreateStaticNoAddToReady(const char* pcName, TCB_t* pxTCB, UBaseType_t u
 
 void prvResetTaskStack(TCB_t* pxTCB, uint32_t ulStackSize, TaskFunction_t pxTaskCode, void* pvParameters);
 
-#if configENABLE_HRT_SCHEDULER
-HRTTask_t* prvHrtTaskMalloc() {
-    if (ulHrtIndex < configSTATIC_HRT_TASK_COUNT) {
-        return &axHrtMemoryPool[ulHrtIndex++];
-    } else {
-    #if configSUPPORT_DYNAMIC_ALLOCATION
-        return pvPortMalloc(sizeof(HRTTask_t));
-    #else
-        return NULL;
-    #endif
-    }
-}
+void prvTerminateTask(TCB_t* pxTCB);
 
+#if configENABLE_HRT_SCHEDULER
 void prvInitialiseNewHrtTask(
     HRTTask_t* pxCreatedTask,
     const char* const pcName,
@@ -577,18 +547,6 @@ void prvInitialiseNewHrtTask(
 #endif
 
 #if configENABLE_SRT_SCHEDULER
-SRTTask_t* prvSrtTaskMalloc() {
-    if (ulSrtIndex < configSTATIC_HRT_TASK_COUNT) {
-        return &axSrtMemoryPool[ulSrtIndex++];
-    } else {
-    #if configSUPPORT_DYNAMIC_ALLOCATION
-        return pvPortMalloc(sizeof(SRTTask_t));
-    #else
-        return NULL;
-    #endif
-    }
-}
-
 void prvInitialiseNewSrtTask(
     SRTTask_t* pxCreatedTask,
     const char* const pcName,
@@ -2370,20 +2328,22 @@ static void prvInitialiseNewTask( TaskFunction_t pxTaskCode,
 #endif /* #if ( ( configUSE_TRACE_FACILITY == 1 ) && ( configUSE_STATS_FORMATTING_FUNCTIONS > 0 ) ) */
 /*-----------------------------------------------------------*/
 #if configENABLE_HRT_SCHEDULER
-void prvInitHrtTask(HRTTask_t* task) {
-    task->pxTaskCode(task->pvParameters);
+void prvInitHrtTask(void* pvTask) {
+    HRTTask_t* pxTask = (HRTTask_t*) pvTask;
+    pxTask->pxTaskCode(pxTask->pvParameters);
     taskENTER_CRITICAL();
-    prvTerminateTask(&task->xTCB);
+    prvTerminateTask(&pxTask->xTCB);
     taskEXIT_CRITICAL();
     taskYIELD_WITHIN_API();
 }
 #endif
 
 #if configENABLE_SRT_SCHEDULER
-void prvInitSrtTask(SRTTask_t* task) {
-    task->pxTaskCode(task->pvParameters);
+void prvInitSrtTask(void* pvTask) {
+    SRTTask_t* pxTask = (SRTTask_t*) pvTask;
+    pxTask->pxTaskCode(pxTask->pvParameters);
     taskENTER_CRITICAL();
-    prvTerminateTask(&task->xTCB);
+    prvTerminateTask(&pxTask->xTCB);
     taskEXIT_CRITICAL();
     taskYIELD_WITHIN_API();
 }
@@ -9286,7 +9246,11 @@ BaseType_t prvCreateSrtTask(
     if (ulSubframeId >= configSUBFRAME_COUNT_PER_MAJOR) return pdFALSE;
 
     Subframe_t* pxSubframe = &axMajorSubframes[ulSubframeId];
-    SRTTask_t* pxCreatedTask = pxTaskBuffer ? pxTaskBuffer : prvSrtTaskMalloc();
+    #if configSUPPORT_DYNAMIC_ALLOCATION
+    SRTTask_t* const pxCreatedTask = pxTaskBuffer ? pxTaskBuffer : pvPortMalloc(sizeof(SRTTask_t));
+    #else
+    SRTTask_t* const pxCreatedTask = pxTaskBuffer;
+    #endif
     if (pxCreatedTask == NULL) return pdFALSE;
     prvInitialiseNewSrtTask(pxCreatedTask, pcName, pxTaskCode, pvParameters);
 
@@ -9355,7 +9319,11 @@ BaseType_t prvCreateHrtTask(
     if( pxFollowingTask && pxFollowingTask->ulStartTime < ulEndTime ) return pdFALSE;
 
     /* Start inserting section */
-    HRTTask_t* pxCreatedTask = pxTaskBuffer ? pxTaskBuffer : prvHrtTaskMalloc();
+    #if configSUPPORT_DYNAMIC_ALLOCATION
+    HRTTask_t* pxCreatedTask = pxTaskBuffer ? pxTaskBuffer : pvPortMalloc(sizeof(HRTTask_t));
+    #else
+    HRTTask_t* const pxCreatedTask = pxTaskBuffer;
+    #endif
     if (pxCreatedTask == NULL) return pdFALSE;
     prvInitialiseNewHrtTask(pxCreatedTask, pcName, pxTaskCode, pvParameters, ulStartTime, ulEndTime);
 

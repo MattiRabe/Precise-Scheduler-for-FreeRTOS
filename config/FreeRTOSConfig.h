@@ -32,9 +32,6 @@
 #define configENABLE_SRT_SCHEDULER 1
 #define configENABLE_HRT_SCHEDULER 1
 
-#define configSTATIC_HRT_TASK_COUNT 16
-#define configSTATIC_SRT_TASK_COUNT 16
-
 #define configSRT_TASKS_STACK_SIZE 512
 #define configHRT_TASKS_STACK_SIZE 256
 
