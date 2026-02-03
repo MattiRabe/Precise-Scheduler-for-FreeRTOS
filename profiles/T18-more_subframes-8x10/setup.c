@@ -1,8 +1,9 @@
 #include "FreeRTOS.h"
 #include "setup.h"
+#include "task.h"
 
-// double the subframes
-//Verify that the scheduler correctly handles larger major cycles and non-overlapping HRTs.
+// Double the number of subframes
+// Verify that the scheduler correctly handles larger major cycles and non-overlapping HRTs.
 
 void PROFILE_setup(void)
 {

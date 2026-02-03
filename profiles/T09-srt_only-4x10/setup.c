@@ -1,7 +1,8 @@
 #include "FreeRTOS.h"
 #include "setup.h"
+#include "task.h"
 
-//Scheduler without HRT. Best-effort behavior.
+// Scheduler without HRT. Best-effort behavior.
 
 void PROFILE_setup(void)
 {

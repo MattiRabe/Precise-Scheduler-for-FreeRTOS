@@ -1,7 +1,8 @@
 #include "FreeRTOS.h"
 #include "setup.h"
+#include "task.h"
 
-//few long subframes and long-duration HRT tasks.
+// Few long subframes and long-duration HRT tasks.
 
 void PROFILE_setup(void)
 {

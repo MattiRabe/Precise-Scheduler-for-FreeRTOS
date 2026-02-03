@@ -1,5 +1,6 @@
 #include "FreeRTOS.h"
 #include "setup.h"
+#include "task.h"
 
 void PROFILE_setup(void)
 {

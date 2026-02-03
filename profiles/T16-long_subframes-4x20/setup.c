@@ -1,7 +1,8 @@
 #include "FreeRTOS.h"
 #include "setup.h"
+#include "task.h"
 
-//test whether the scheduler respects time constraints and deadlines with longer subframes.
+// Test whether the scheduler respects time constraints and deadlines with longer subframes.
 
 void PROFILE_setup(void)
 {

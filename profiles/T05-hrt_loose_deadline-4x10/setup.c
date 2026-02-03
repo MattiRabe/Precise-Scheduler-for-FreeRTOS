@@ -1,7 +1,8 @@
 #include "FreeRTOS.h"
 #include "setup.h"
+#include "task.h"
 
-//tasks occupy the full subframe duration
+// Tasks occupy the full subframe duration
 
 void PROFILE_setup(void)
 {

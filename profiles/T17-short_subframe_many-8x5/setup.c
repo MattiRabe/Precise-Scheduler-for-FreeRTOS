@@ -1,7 +1,8 @@
 #include "FreeRTOS.h"
 #include "setup.h"
+#include "task.h"
 
-//Stress schedulers with many small subframes and HRT tasks in almost all minors.
+// Stress schedulers with many small subframes and HRT tasks in almost all minors.
 
 void PROFILE_setup(void)
 {

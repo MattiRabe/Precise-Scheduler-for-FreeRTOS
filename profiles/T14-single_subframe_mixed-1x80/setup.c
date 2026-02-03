@@ -1,7 +1,8 @@
 #include "FreeRTOS.h"
 #include "setup.h"
+#include "task.h"
 
-//Single subframe (80 ms), mixed HRT and SRT tasks
+// Single subframe (80 ms), mixed HRT and SRT tasks
 
 void PROFILE_setup(void)
 {

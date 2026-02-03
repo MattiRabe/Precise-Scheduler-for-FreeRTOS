@@ -1,7 +1,8 @@
 #include "FreeRTOS.h"
 #include "setup.h"
+#include "task.h"
 
-// very short deadline
+// Very short deadline
 
 void PROFILE_setup(void)
 {

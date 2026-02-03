@@ -1,7 +1,8 @@
 #include "FreeRTOS.h"
 #include "setup.h"
+#include "task.h"
 
-//Minimum HRT case. Correct start/end check.
+// Minimum HRT case. Correct start/end check.
 
 void PROFILE_setup(void)
 {

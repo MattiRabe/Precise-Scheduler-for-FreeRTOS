@@ -1,7 +1,8 @@
 #include "FreeRTOS.h"
 #include "setup.h"
+#include "task.h"
 
-//Same task. Same slot. Different subframes.
+// Same task. Same slot. Different subframes.
 
 void PROFILE_setup(void)
 {

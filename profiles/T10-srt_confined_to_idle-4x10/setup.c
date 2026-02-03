@@ -1,7 +1,8 @@
 #include "FreeRTOS.h"
 #include "setup.h"
+#include "task.h"
 
-//SRT must only run outside HRT
+// SRT must only run outside HRT
 
 void PROFILE_setup(void)
 {
