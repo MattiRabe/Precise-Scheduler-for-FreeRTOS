@@ -29,7 +29,7 @@ make trace PROFILE=TXX-name
 
 ### T00-idle
 - Purpose: sanity / bootstrap test.
-- Scenario: No tasks created. Ensures the scheduler initializes and the major/subframe printing path works even when no HRT/SRT exist.
+- Scenario: No tasks created. Ensures the scheduler initializes even when no HRT/SRT exist.
 - What to verify: scheduler starts, `vPrintMajorSubframes()` prints an empty timeline.
 
 ### T01-hrt_single-4x10
@@ -37,10 +37,10 @@ make trace PROFILE=TXX-name
 - Scenario: two HRT tasks placed in different subframes with non-overlapping start/end ranges (simple start/end correctness).
 - What to verify: each HRT starts at its configured start tick and ends (normal completion) before its deadline if its simulated work finishes within the window. No premature termination nor false deadline misses.
 
-### T02-hrt_at_edges-4x10
-- Purpose: boundary/start/end behavior.
-- Scenario: HRT tasks that start exactly at tick 0 and tasks that finish exactly at their deadline boundary.
-- What to verify: scheduler correctly activates tasks at subframe boundaries (tick 0) and correctly terminates tasks that finish exactly at deadline (no off-by-one errors).
+### T02-hrt_deadline_miss-4x10
+- Purpose: deadline misses enforcement.
+- Scenario: four HRT tasks simulating infinite work to trigger deadline misses.
+- What to verify: scheduler correctly handles and terminates HRT tasks exceeding their deadline.
 
 ### T03-hrt_neighboring-4x10
 - Purpose: neighbor subframe handoff / restart correctness.
@@ -121,16 +121,6 @@ make trace PROFILE=TXX-name
 - Purpose: larger major cycle with non-overlapping HRTs.
 - Scenario: double number of subframes compared to baseline; HRTs in non-adjacent subframes.
 - What to verify: correct handling of larger major cycles, subframe indexing, and non-overlapping HRT placement.
-
-### custom
-- Purpose: example/demo profile with a realistic mix of HRT and SRT tasks.
-- Scenario: multiple HRT tasks across several subframes, some SRT tasks, also includes statically created HRT (demonstrates both dynamic and static creation).
-- What to verify: representative system behavior — good for manual checks, demo prints and trace examination; often used as the default profile for demonstrations.
-
-### srt-profile
-- Purpose: SRT-focused test with a small HRT seed.
-- Scenario: mostly SRT tasks across subframes with a single HRT in one subframe.
-- What to verify: SRT scheduling under near-only-SRT load, plus how SRT reacts to an intermittent HRT activation; also used to exercise the SRT workload generator and parameters.
 
 ## What to look for when you run a profile
 - `vPrintMajorSubframes()` output — confirms your intended timeline and task placements.
