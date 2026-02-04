@@ -1,15 +1,19 @@
 import re
 import inquirer
 from pathlib import Path
+from colorama import Fore, Style
 
-def add_HRT_task():
-    print("Function to add HRT task")
-    # Implementation for adding HRT task
+C_IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
-def add_SRT_task():
-    print("Function to add SRT task")
-    # Implementation for adding SRT task
 
+def print_error(msg):
+    print(Fore.RED + msg + Style.RESET_ALL)
+
+def print_success(msg):
+    print(Fore.GREEN + msg + Style.RESET_ALL)
+
+def print_info(msg):
+    print(Fore.CYAN + msg + Style.RESET_ALL)
 
 def find_profiles_dir() -> Path:
     p = Path(__file__).resolve().parent
@@ -25,7 +29,6 @@ def find_profiles_dir() -> Path:
         "Could not find 'profiles' directory in any parent directories."
     )
 
-
 def get_next_profile_dir(profiles_dir: Path) -> Path:
     i = 0
     while True:
@@ -35,42 +38,263 @@ def get_next_profile_dir(profiles_dir: Path) -> Path:
             return path
         i += 1
 
+# Writes CustomConfig.h
+def write_alloc_config(profile_dir: Path,
+                       static_val: int,
+                       dynamic_val: int,
+                       subframe_count_per_major: int,
+                       subframe_duration_ms: int,
+    ) -> Path:
 
-def write_alloc_config(profile_dir: Path, static_val: int, dynamic_val: int) -> Path:
     task_config_path = profile_dir / "CustomConfig.h"
     with open(task_config_path, "w", encoding="utf-8") as f:
         f.write(f"#define configSUPPORT_STATIC_ALLOCATION          {static_val}\n")
         f.write(f"#define configSUPPORT_DYNAMIC_ALLOCATION         {dynamic_val}\n\n")
+        f.write(f"#define configSUBFRAME_COUNT_PER_MAJOR           {subframe_count_per_major}\n")
+        f.write(f"#define configSUBFRAME_DURATION                  pdMS_TO_TICKS({subframe_duration_ms})\n")
     return task_config_path
 
+def select_subframe_per_major() -> int:
+    q = [inquirer.Text("count", message="Insert number of subframes per major (integer >= 1)", default="4")]
+    a = inquirer.prompt(q) or {}
+    s = (a.get("count") or "").strip()
+    if not s.isdigit() or int(s) < 1:
+        print_error("\n Invalid value. \n")
+        return 4
+    return int(s)
 
+def select_subframe_duration_ms() -> int:
+    q = [inquirer.Text("ms", message="Insert subframe duration in ms (integer >= 1)", default="10")]
+    a = inquirer.prompt(q) or {}
+    s = (a.get("ms") or "").strip()
+    if not s.isdigit() or int(s) < 1:
+        print_error("\n Invalid value. \n")
+        return 10
+    return int(s)
 
+def write_setup_c(profile_dir: Path, allocation: str, hrt_tasks: list[dict], srt_tasks: list[dict]) -> Path:
+    use_static = (allocation == "Static")
+    setup_path = profile_dir / "setup.c"
+
+    with open(setup_path, "w", encoding="utf-8") as f:
+        f.write('#include "FreeRTOS.h"\n')
+        f.write('#include "setup.h"\n')
+        f.write('#include "task.h"\n\n')
+
+        if use_static and (hrt_tasks or srt_tasks):
+            f.write("// Static allocation buffers\n")
+            for t in hrt_tasks:
+                f.write(f"static HRTTask_t {t['buffer_name']};\n")
+            for t in srt_tasks:
+                f.write(f"static SRTTask_t {t['buffer_name']};\n")
+            f.write("\n")
+
+        if hrt_tasks or srt_tasks:
+            f.write("// Task handles\n")
+            for t in hrt_tasks:
+                f.write(f"static HRTHandle_t {t['handle_name']} = NULL;\n")
+            if use_static:
+                for t in srt_tasks:
+                    f.write(f"static SRTHandle_t {t.get('handle_name', f'xSrtHandle{0}')} = NULL;\n")
+            f.write("\n")
+
+        f.write("void setup_tasks(void)\n{\n")
+
+        if not hrt_tasks and not srt_tasks:
+            f.write("    // No tasks configured.\n")
+        else:
+            if hrt_tasks:
+                f.write("    // HRT tasks\n")
+                for t in hrt_tasks:
+                    c_name = t["pcName"].replace('"', '\\"')
+                    if use_static:
+                        f.write(
+                            f"    {t['handle_name']} = xTaskHrtCreateStatic("
+                            f"{t['pxTaskCode']}, \"{c_name}\", {t['pvParameters']}, "
+                            f"{t['ulSubframeId']}, {t['ulStartTime']}, {t['ulEndTime']}, "
+                            f"&{t['buffer_name']}"
+                            f");\n"
+                        )
+                    else:
+                        f.write(
+                            f"    (void)xTaskHrtCreate("
+                            f"{t['pxTaskCode']}, \"{c_name}\", {t['pvParameters']}, "
+                            f"{t['ulSubframeId']}, {t['ulStartTime']}, {t['ulEndTime']}, "
+                            f"&{t['handle_name']}"
+                            f");\n"
+                        )
+                f.write("\n")
+
+            if srt_tasks:
+                f.write("    // SRT tasks\n")
+                for t in srt_tasks:
+                    c_name = t["pcName"].replace('"', '\\"')
+                    if use_static:
+                        handle_name = t["handle_name"]
+                        f.write(
+                            f"    {handle_name} = xTaskSrtCreateStatic("
+                            f"{t['pxTaskCode']}, \"{c_name}\", {t['pvParameters']}, "
+                            f"{t['ulSubframeId']}, &{t['buffer_name']}"
+                            f");\n"
+                        )
+                    else:
+                        f.write(
+                            f"    (void)xTaskSrtCreate("
+                            f"{t['pxTaskCode']}, \"{c_name}\", {t['pvParameters']}, "
+                            f"{t['ulSubframeId']}, NULL"
+                            f");\n"
+                        )
+
+        f.write("}\n\n")
+
+        funcs = set()
+        funcs.update(t["pxTaskCode"] for t in hrt_tasks)
+        funcs.update(t["pxTaskCode"] for t in srt_tasks)
+
+        if funcs:
+            f.write("// Task function prototypes\n")
+            for func in sorted(funcs):
+                f.write(f"void {func}(void *pvParameters);\n")
+
+    return setup_path
 
 
 def allocation_type():
     questions = [
         inquirer.List('allocation',
-                          message= "Select which type of allocation you want to use (select option with spacebar and then press enter)",
+                          message= "Select which type of allocation you want to use (select with enter)",
                           choices=['Static', 'Dynamic'],
                         ),
     ]
-    answers = inquirer.prompt(questions)
-    selected = answers["allocation"]
-    static_val = 1 if "Static" in selected else 0
-    dynamic_val = 1 if "Dynamic" in selected else 0
-    return static_val, dynamic_val
+    answers = inquirer.prompt(questions) or {}
+    allocation = answers["allocation"]
+    static_val = 1 if "Static" in allocation else 0
+    dynamic_val = 1 if "Dynamic" in allocation else 0
+    return allocation, static_val, dynamic_val
 
+def add_HRT_task(hrt_tasks: list[dict], allocation: str):
+    idx = len(hrt_tasks)
+
+    questions = [
+        inquirer.Text("pxTaskCode", message="Task function name (TaskFunction_t)"),
+        inquirer.Text("pcName", message="Task name string"),
+        inquirer.Text("pvParameters", message="pvParameters", default="NULL"),
+        inquirer.Text("ulSubframeId", message="Subframe ID (uint32_t)"),
+        inquirer.Text("ulStartTime", message="Start time (uint32_t)"),
+        inquirer.Text("ulEndTime", message="End time (uint32_t)"),
+    ]
+
+    answers = inquirer.prompt(questions) or {}
+
+    pxTaskCode = (answers.get("pxTaskCode") or "").strip()
+    if not C_IDENT.match(pxTaskCode):
+        print_error("\n Invalid task function name. \n")
+        return
+
+    pcName = (answers.get("pcName") or "").strip()
+    if not pcName:
+        print_error("\n Task name cannot be empty. \n")
+        return
+
+    pvParameters = (answers.get("pvParameters") or "NULL").strip() or "NULL"
+
+    def parse_uint32(field):
+        value = (answers.get(field) or "").strip()
+        if not value.isdigit():
+            print_error(f"\n {field} must be a non-negative integer. \n")
+            return None
+        return int(value)
+
+    ulSubframeId = parse_uint32("ulSubframeId")
+    ulStartTime = parse_uint32("ulStartTime")
+    ulEndTime = parse_uint32("ulEndTime")
+
+    if ulSubframeId is None or ulStartTime is None or ulEndTime is None:
+        print_error("\n Invalid numeric input. \n")
+        return
+
+    if ulEndTime < ulStartTime:
+        print_error("\n End time must be greater than or equal to start time. \n")
+        return
+
+    handle_name = f"xHrtHandle{idx}"
+
+    task = {
+        "pxTaskCode": pxTaskCode,
+        "pcName": pcName,
+        "pvParameters": pvParameters,
+        "ulSubframeId": ulSubframeId,
+        "ulStartTime": ulStartTime,
+        "ulEndTime": ulEndTime,
+        "handle_name": handle_name,
+    }
+
+    if allocation == "Static":
+        task["buffer_name"] = f"xHrtTaskBuffer{idx}"
+
+    hrt_tasks.append(task)
+
+    print_success(f"\n HRT task {idx} successfully added. \n")
+
+def add_SRT_task(srt_tasks: list[dict], allocation: str):
+    idx = len(srt_tasks)
+
+    questions = [
+        inquirer.Text("pxTaskCode", message="Task function name (TaskFunction_t)"),
+        inquirer.Text("pcName", message="Task name string"),
+        inquirer.Text("pvParameters", message="pvParameters", default="NULL"),
+        inquirer.Text("ulSubframeId", message="Subframe ID (uint32_t)"),
+    ]
+
+    answers = inquirer.prompt(questions) or {}
+
+    pxTaskCode = (answers.get("pxTaskCode") or "").strip()
+    if not C_IDENT.match(pxTaskCode):
+        print_error("\n Invalid task function name. \n")
+        return
+
+    pcName = (answers.get("pcName") or "").strip()
+    if not pcName:
+        print_error("\n Task name cannot be empty. \n")
+        return
+
+    pvParameters = (answers.get("pvParameters") or "NULL").strip() or "NULL"
+
+    value = (answers.get("ulSubframeId") or "").strip()
+    if not value.isdigit():
+        print_error("\n ulSubframeId must be a non-negative integer. \n")
+        return
+    ulSubframeId = int(value)
+
+    task = {
+        "pxTaskCode": pxTaskCode,
+        "pcName": pcName,
+        "pvParameters": pvParameters,
+        "ulSubframeId": ulSubframeId,
+    }
+
+    if allocation == "Static":
+        task["buffer_name"] = f"xSrtTaskBuffer{idx}"
+        task["handle_name"] = f"xSrtHandle{idx}"
+
+    srt_tasks.append(task)
+    print_success(f"\n SRT task {idx} successfully added. \n")
 
 def main():
-    static_val, dynamic_val = allocation_type()
+    allocation, static_val, dynamic_val = allocation_type()
+
+    subframe_count_per_major = select_subframe_per_major()
+    subframe_duration_ms = select_subframe_duration_ms()
+    
+
+    hrt_tasks: list[dict] = []
+    srt_tasks: list[dict] = []
 
     while True:
         questions = [
             inquirer.List('choice',
                 message='What do you want to do (select with "enter")?',
-                choices=['Select subframe per major',
-                         'Select subframe duration',
-                         'Create new HRT task',
+                choices=['Create new HRT task',
                          'Create new SRT task',
                          'Save and exit',
                          'Exit without saving'
@@ -80,30 +304,25 @@ def main():
         answers = inquirer.prompt(questions)
 
         if not answers:
-            return
-        
-        if answers['choice'] == 'Select subframe per major':
-            print("Selecting subframe per major...")
-            # Add logic to select subframe per major
-        elif answers['choice'] == 'Select subframe duration':
-            print("Selecting subframe duration...")
-            # Add logic to select subframe duration
+            return        
         elif answers['choice'] == 'Create new HRT task':
-            print("Creating new HRT task...")
-            # Add logic to create new HRT task
+            print_info("\n Creating new HRT task...")
+            add_HRT_task(hrt_tasks, allocation)
         elif answers['choice'] == 'Create new SRT task':
-            print("Creating new SRT task...")
-            # Add logic to create new SRT task
-        
+            print_info("\n Creating new SRT task...")
+            add_SRT_task(srt_tasks, allocation)
         elif answers['choice'] == 'Save and exit':
-            print("Saving and exiting...")
+            print_info("\n Saving and exiting... \n")
             profiles_dir = find_profiles_dir() # finds the profiles directory
             next_profile_dir = get_next_profile_dir(profiles_dir) # gets next available number for next profile directory
-            task_config_path = write_alloc_config(next_profile_dir, static_val, dynamic_val)
-            print(f"Saved: {task_config_path}")
+
+            task_config_path = write_alloc_config(next_profile_dir, static_val, dynamic_val, subframe_count_per_major, subframe_duration_ms)
+            setup_path = write_setup_c(next_profile_dir, allocation, hrt_tasks, srt_tasks)
+
+            print_success(f"\n Saved: {task_config_path}")
+            print_success(f"Saved: {setup_path}")
+            print_info("Goodbye! \n")
             return
-        
-        
         elif answers['choice'] == 'Exit without saving':
             questions = [
                 inquirer.List('exit without saving',
@@ -112,17 +331,11 @@ def main():
                               default="No",
                               )                
             ]
-
             answers = inquirer.prompt(questions)
             if(answers['exit without saving'] == 'Yes'):
-                print("Exiting without saving...")
+                print_info("\n Exiting without saving... \n")
                 return
-            
-            
-
-
-
-
+                        
 if __name__ == "__main__":    
     main()
 
