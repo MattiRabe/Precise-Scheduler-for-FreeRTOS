@@ -5482,13 +5482,12 @@ BaseType_t xTaskIncrementTick( void )
         /* ============== START ADDITIONAL PART :5 ============== */
         // Moving the stack initialization here, cleaner and mandatory for SRT.
         // Reset variables replace elegant solution ensuring strict aliasing.
+        // todo : add better description 
 
         portENTER_CRITICAL();
 
         #if configENABLE_HRT_SCHEDULER
         if (pxCurrentTCB == &pxResetHRT->xTCB) {
-            // printf("HRT rest: %s %lu\n", pxCurrentTCB->pcTaskName, ulHrtStackSize); // todo: add reset trace
-
             prvResetTaskStack(pxCurrentTCB, ulHrtStackSize, prvInitHrtTask, pxResetHRT);
             pxResetHRT = NULL;
         }
@@ -5496,8 +5495,6 @@ BaseType_t xTaskIncrementTick( void )
 
         #if configENABLE_SRT_SCHEDULER
         if (pxCurrentTCB == &pxResetSRT->xTCB) {
-            // printf("SRT rest: %s %lu\n", pxCurrentTCB->pcTaskName, ulSrtStackSize); // todo: add reset trace
-           
             prvResetTaskStack(pxCurrentTCB, ulSrtStackSize, prvInitSrtTask, pxResetSRT);
             pxResetSRT = NULL;
         }
