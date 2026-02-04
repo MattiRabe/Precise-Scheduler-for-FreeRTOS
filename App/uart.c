@@ -10,7 +10,7 @@ inline void UART_putchar(char s) {
     UART0_DATA = (unsigned int) s;
 }
 
-void UART_printf(const char *s) {
+void UART_print(const char *s) {
     while(*s != '\0') {
         UART0_DATA = (unsigned int)(*s);
         s++;

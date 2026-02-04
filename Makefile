@@ -62,6 +62,10 @@ $(OUT)/%/tasks.o: $(RTOS)/tasks.c
 	@mkdir -p $(dir $@) $(DEPS)
 	$(CC) -I$* $(CFLAGS) -c $< -o $@
 
+$(OUT)/%/setup.o: %/setup.c
+	@mkdir -p $(dir $@) $(DEPS)
+	$(CC) -I$* $(CFLAGS) -c $< -o $@
+
 $(OUT)/tasks_trace.o: $(RTOS)/tasks.c
 	@mkdir -p $(dir $@) $(DEPS)
 	$(CC) -include TracingConfig.h $(CFLAGS) -c $< -o $@

@@ -14,7 +14,7 @@ static uint32_t uxRandState = 1;
 int rand(void)
 {
     uxRandState = (uxRandState * 1103515245U + 12345U) & 0x7FFFFFFFU;
-    return (int) uxRandState;
+    return (int) (uxRandState >> 16) & 0x7FFF;
 }
 
 static StaticTask_t mainTask;
@@ -25,7 +25,7 @@ void SystemInit(void) {
 }
 
 void main(void * _) {
-    UART_printf("Hello world!\n");
+    UART_print("Hello world!\n");
 
     vTaskDelete(NULL);
 }
@@ -88,7 +88,7 @@ void prvHrtTaskSimulateWork(void *pvParameters)
     uint32_t ulMaxDuration = pxTask->ulEndTime - pxTask->ulStartTime;
     
     // Random duration between 0 and 1.5 * max duration (to have possible deadline misses)
-    uint32_t ulRandomDuration = rand() % (ulMaxDuration + ulMaxDuration / 2);
+    uint32_t ulRandomDuration = rand() % (ulMaxDuration + (ulMaxDuration >> 1));
     
     // Busy-waiting for random duration
     TickType_t xEndTime = xStartTick + ulRandomDuration;

@@ -1,2 +1,0 @@
-#define configSUBFRAME_COUNT_PER_MAJOR  4
-#define configSUBFRAME_DURATION pdMS_TO_TICKS(10)
