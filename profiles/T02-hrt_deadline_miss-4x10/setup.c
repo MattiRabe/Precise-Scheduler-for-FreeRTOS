@@ -2,7 +2,7 @@
 #include "setup.h"
 #include "task.h"
 
-// Tasks that start at tick 0. Tasks that finish exactly at deadline.
+// Tasks that simulates infinite work to cause deadline misses
 
 void PROFILE_setup(void)
 {

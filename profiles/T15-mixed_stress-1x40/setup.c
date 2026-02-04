@@ -2,7 +2,7 @@
 #include "setup.h"
 #include "task.h"
 
-// Stress schedulers with one huge subframe and HRT/SRT tasks.
+// Stress scheduler with one huge subframe and HRT/SRT tasks
 
 void PROFILE_setup(void)
 {

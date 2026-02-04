@@ -2,7 +2,7 @@
 #include "setup.h"
 #include "task.h"
 
-// Minimum HRT case (one per subframe). Correct start/end check.
+// Minimum HRT case (one per subframe); correct start/end check
 
 void PROFILE_setup(void)
 {

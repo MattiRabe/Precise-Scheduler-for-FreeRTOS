@@ -2,6 +2,8 @@
 #include "setup.h"
 #include "task.h"
 
+// Tightly-packed HRTs inside each subframe
+
 void PROFILE_setup(void)
 {
     xTaskHrtCreate(prvHrtTaskSimulateWork, "HRT_A1", NULL, 0, 0, 3, NULL);

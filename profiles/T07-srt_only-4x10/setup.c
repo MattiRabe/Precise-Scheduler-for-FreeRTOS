@@ -2,7 +2,7 @@
 #include "setup.h"
 #include "task.h"
 
-// Scheduler without HRT. Best-effort behavior.
+// Only SRT tasks to show best-effort behavior while matching the fixed compile-time order
 
 void PROFILE_setup(void)
 {

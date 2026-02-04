@@ -13,7 +13,7 @@ void PROFILE_setup(void)
     xTaskSrtCreate(prvSrtTaskSimulateWork, "SRT-0-5", NULL, 0, NULL);
     xTaskSrtCreate(prvSrtTaskSimulateWork, "SRT-0-6", NULL, 0, NULL);
 
-    xTaskSrtCreate(prvSrtTaskSimulateWork, "SRT-1-1", NULL, 0, NULL);
+    xTaskSrtCreate(prvSrtTaskSimulateWork, "SRT-1-1", NULL, 1, NULL);
 
     vPrintMajorSubframes();
 }
