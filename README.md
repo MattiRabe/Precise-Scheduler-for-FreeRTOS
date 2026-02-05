@@ -52,7 +52,7 @@ pip install -r requirements.txt
 - Keep profile names and generated files under `profiles/` so they can be versioned or ignored as you prefer (the repository `.gitignore` contains `profiles/*` by default).
 
 
-## Description
+## Project description
 This project extends FreeRTOS with a **deterministic, timeline-driven scheduler** designed for real-time systems.
 The standard priority-based FreeRTOS scheduler is replaced by a **major frame / sub-frame structure**.
 
@@ -196,7 +196,7 @@ This section lists the configuration macros used to enable and tune the timeline
 - Use the printable timeline (`vPrintMajorSubframes()` or the JSON flag) during development to verify that timeline definitions and task placements match expectations.
 - If you already have files in `profiles/` tracked by Git, `.gitignore` changes will not untrack them automatically.
 
-### Example Configuration
+## Example Configuration
 
 ```c
 void PROFILE_setup(void)
