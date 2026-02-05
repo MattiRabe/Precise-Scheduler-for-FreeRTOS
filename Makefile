@@ -56,8 +56,6 @@ COMMON_OUT := $(addprefix $(OUT)/,$(APP_OBJ) $(RTOS_OBJ))
 head = $(firstword $(subst /, ,$1))
 rest = $(subst $(firstword $(subst /, ,$1))/,,$1)
 
-# VPATH = $(APP) $(RTOS)
-
 all: $(TARGET)
 
 .SECONDARY:
@@ -111,13 +109,13 @@ run: $(TARGET)
 debug: $(TARGET)
 	python3 scripts/debug.py $(TARGET)
 
-graph: $(TARGET)
+debug_graph: $(TARGET)
 	python3 scripts/graph.py $(TARGET)
 
-trace_run: $(TARGET_TRACE)
-	qemu-system-arm -machine mps2-an385 -cpu cortex-m3 -kernel $(TARGET_TRACE) -monitor none -nographic -serial stdio
-
 trace: $(TARGET_TRACE)
+	qemu-system-arm -machine mps2-an385 -cpu cortex-m3 -kernel $(TARGET_TRACE) -icount shift=0,align=on -monitor none -nographic -serial stdio
+
+trace_graph: $(TARGET_TRACE)
 	python3 scripts/trace.py $(TARGET_TRACE)
 
 TEST_SUBDIRS := $(wildcard $(TESTS)/T*)

@@ -32,8 +32,6 @@ void main(void * _) {
 
 __attribute__((weak)) void PROFILE_setup(void) {
 
-    uint8_t x = ucPortCountLeadingZeros(rand() & 0x7FFFFFFF);
-
     xTaskCreateStatic(main, "main", 256, NULL, tskIDLE_PRIORITY + 1, mainStack, &mainTask);
 }
 
@@ -114,7 +112,7 @@ void prvSrtTaskSimulateWork(void *pvParameters)
     
     // Use CLZ to obtain a well-distributed workload
     // logarithmic distribution (avoid uniform distribution to be more realistic)
-    uint8_t ucLeadingZeros = ucPortCountLeadingZeros(rand());
+    uint8_t ucLeadingZeros = ucPortCountLeadingZeros(rand() + 1) - 16;
 
     /*
      * Convert CLZ into a work duration:
