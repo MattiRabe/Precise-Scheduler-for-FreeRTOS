@@ -184,4 +184,6 @@ profile_default/
 site/
 output/
 
+profiles/*
+
 compile_commands.json

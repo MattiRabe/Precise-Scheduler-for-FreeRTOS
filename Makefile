@@ -2,7 +2,7 @@ APP = App
 RTOS = FreeRTOS-Kernel
 CONFIG = config
 PROFILES = profiles
-TESTS = profiles
+TESTS = testing
 
 OUT := output
 TEST_DIR := $(if $(TEST),$(OUT)/$(wildcard $(TESTS)/T$(TEST)*),)

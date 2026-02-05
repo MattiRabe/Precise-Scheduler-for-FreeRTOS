@@ -1,22 +1,23 @@
-# Test Suite — Profiles Overview
+# Test Suite
 
-This document describes every test profile (each folder in `testing/`) and the specific scheduling scenario it checks. The goal is to make explicit what each test is intended to validate about the timeline-driven scheduler (HRT/SRT): start/end behavior, deadline enforcement, preemption, restarts, HRT/SRT behaviour and stress cases.
+This document describes every test setup (each folder in `testing/`) and the specific scheduling scenario it checks. The goal is to make explicit what each test is intended to validate about the timeline-driven scheduler (HRT/SRT): start/end behavior, deadline enforcement, preemption, restarts, HRT/SRT behaviour and stress cases.
 
-## How to run a profile
+## How to run a test
 
-- Build + run a profile:
-
-```sh
-make run PROFILE=TXX-name
-```
-
-- For verbose trace output + **GANTT chart**:
+Build + run a test:
 
 ```sh
-make trace PROFILE=TXX-name
+make run TEST=XX
 ```
 
-- NOTE: a useful check after start is to look at the `vPrintMajorSubframes()` output printed at startup — it shows the major/subframe layout and task placements. Deadline misses are reported through the scheduler trace hooks.
+For verbose trace output + **GANTT chart**:
+
+```sh
+make trace TEST=XX
+```
+
+- **NOTE #1**: To run a test, simply write the two-digit number (XX) representing the test itself; it is not necessary to write the full name of the test subfolder.
+- **NOTE #2**: A useful check after start is to look at the `vPrintMajorSubframes()` output printed at startup — it shows the major/subframe layout and task placements. Deadline misses are reported through the scheduler trace hooks. Then the GANTT chart will automatically appear to confirm that the scheduler is working correctly.
 
 ## Legend
 
@@ -24,7 +25,7 @@ make trace PROFILE=TXX-name
 - SRT = Soft Real-Time task (executes in leftover/idle time inside subframe).
 - The tests are named by directory; each `setup.c` in the directory builds the scenario and includes a short top comment describing intent.
 
-## Profiles
+## Tests
 
 ### T00-idle
 - Purpose: sanity / bootstrap test.
@@ -106,7 +107,7 @@ make trace PROFILE=TXX-name
 - Scenario: one huge subframe containing several HRTs spaced across the interval and multiple SRTs.
 - What to verify: scheduler must correctly sequence short/long HRTs and interleave SRTs where time permits.
 
-## What to look for when you run a profile
+## What to look for when you run a test
 - `vPrintMajorSubframes()` output — confirms your intended timeline and task placements.
 - Task log prints like `[ <tick> ] <task-name> START/END` — verify start times and completion behaviour.
 - Trace showing deadline misses (the scheduler calls `traceTASK_DEADLINE_MISS`) and the subsequent forced termination for HRT tasks that overrun.
