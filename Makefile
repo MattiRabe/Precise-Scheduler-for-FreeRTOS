@@ -5,7 +5,11 @@ PROFILES = profiles
 TESTS = profiles
 
 OUT := output
-TARGET_DIR := $(OUT)$(if $(PROFILE),/$(PROFILES)/$(PROFILE))
+TEST_DIR := $(if $(TEST),$(OUT)/$(wildcard $(TESTS)/T$(TEST)*),)
+PROFILE_DIR := $(OUT)$(if $(PROFILE),/$(PROFILES)/$(PROFILE))
+
+TARGET_DIR := $(if $(TEST_DIR),$(TEST_DIR),$(PROFILE_DIR))
+
 TARGET := $(TARGET_DIR)/image.elf
 TARGET_TRACE := $(TARGET_DIR)/trace.elf
 
@@ -52,7 +56,7 @@ COMMON_OUT := $(addprefix $(OUT)/,$(APP_OBJ) $(RTOS_OBJ))
 head = $(firstword $(subst /, ,$1))
 rest = $(subst $(firstword $(subst /, ,$1))/,,$1)
 
-VPATH = $(APP) $(RTOS)
+# VPATH = $(APP) $(RTOS)
 
 all: $(TARGET)
 
@@ -74,11 +78,15 @@ $(OUT)/%/tasks_trace.o: $(RTOS)/tasks.c
 	@mkdir -p $(dir $@) $(DEPS)
 	$(CC) -include TracingConfig.h -I$* $(CFLAGS) -c $< -o $@
 
-$(OUT)/%.o: %.s
+$(OUT)/%.o: $(APP)/%.s
 	@mkdir -p $(dir $@) $(DEPS)
 	$(AS) $(CPU) $(THUMB) $< -o $@
 
-$(OUT)/%.o: %.c
+$(OUT)/%.o: $(APP)/%.c
+	@mkdir -p $(dir $@) $(DEPS)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(OUT)/%.o: $(RTOS)/%.c
 	@mkdir -p $(dir $@) $(DEPS)
 	$(CC) $(CFLAGS) -c $< -o $@
 
