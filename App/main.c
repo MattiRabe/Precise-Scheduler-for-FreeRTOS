@@ -83,12 +83,16 @@ void prvHrtTaskSimulateWork(void *pvParameters)
     uint32_t ulMaxDuration = pxTask->ulEndTime - pxTask->ulStartTime;
     
     // Random duration between 0 and 1.5 * max duration (to have possible deadline misses)
-    uint32_t ulRandomDuration = rand() % (ulMaxDuration + (ulMaxDuration >> 1));
-    
-    // Busy-waiting for random duration
-    TickType_t xEndTime = xStartTick + ulRandomDuration;
-    while (xTaskGetTickCount() < xEndTime) {
-        /* Empty loop simulates computational work */
+    uint32_t ulTickDuration = rand() % (ulMaxDuration + (ulMaxDuration >> 1));
+    int64_t llRemaining = ulTickDuration * 25000 + (rand() % 25000);
+
+    uint64_t ullPreviousTime = ullGetCpuTicks();
+    while (llRemaining > 0) {
+        uint64_t ullCurrentTime = ullGetCpuTicks();
+        uint64_t ullDiff = ullCurrentTime - ullPreviousTime;
+
+        if (ullDiff < 100) llRemaining -= ullDiff;
+        ullPreviousTime = ullCurrentTime;
     }
 }
 
@@ -107,19 +111,21 @@ void prvSrtTaskSimulateWork(void *pvParameters)
     
     // Use CLZ to obtain a well-distributed workload
     // logarithmic distribution (avoid uniform distribution to be more realistic)
-    uint8_t ucLeadingZeros = ucPortCountLeadingZeros(rand() + 1) - 16;
 
-    /*
-     * Convert CLZ into a work duration:
-     * - small number -> many leading zeros -> long work
-     * - large number -> few leading zeros  -> short work
-     */
-    TickType_t xWorkTicks = (TickType_t) ucLeadingZeros;
-    
-    // Busy-waiting for random duration
-    TickType_t xEndTime = xStartTick + xWorkTicks;
-    while (xTaskGetTickCount() < xEndTime) {
-        /* Empty loop simulates computational work */
-        // todo: make this count actual time spent running.
+    // rand() returns up to 15 bits, so a 32-bit value has at least 17 leading zeros
+    // Subtract 17 to scale to 0..15, sum twice to reduce the chance of getting zero
+    uint32_t ulTickDuration = 0;
+    ulTickDuration += ucPortCountLeadingZeros(rand()) - 17;
+    ulTickDuration += ucPortCountLeadingZeros(rand()) - 17;
+
+    int64_t llRemaining = ulTickDuration * 25000 + (rand() % 25000);
+
+    uint64_t ullPreviousTime = ullGetCpuTicks();
+    while (llRemaining > 0) {
+        uint64_t ullCurrentTime = ullGetCpuTicks();
+        uint64_t ullDiff = ullCurrentTime - ullPreviousTime;
+
+        if (ullDiff < 100) llRemaining -= ullDiff;
+        ullPreviousTime = ullCurrentTime;
     }
 }
