@@ -20,5 +20,12 @@
 
 #define INCLUDE_vPrintSubframesJson 1
 
-#define traceTASK_DEADLINE_MISS(task) \
-    printf("Deadline miss!\n");
+#define traceTASK_HRT_DEADLINE_MISS(pxTask) \
+    printf("[TRACE] %08llu MISS %s\n", ullGetCpuTicks(), pxTask->pcTaskName);
+
+#define traceTASK_SRT_OVERFLOW(pxTask) traceTASK_HRT_DEADLINE_MISS(pxTask)
+
+#define traceTASK_HRT_COMPLETE(pxTask) \
+    printf("[TRACE] %08llu COMPLETE %s\n", ullGetCpuTicks(), pxTask->pcTaskName);
+
+#define traceTASK_SRT_COMPLETE(pxTask) traceTASK_HRT_COMPLETE(pxTask)

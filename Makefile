@@ -113,7 +113,7 @@ debug_graph: $(TARGET)
 	python3 scripts/graph.py $(TARGET)
 
 trace: $(TARGET_TRACE)
-	qemu-system-arm -machine mps2-an385 -cpu cortex-m3 -kernel $(TARGET_TRACE) -icount shift=0,align=on -monitor none -nographic -serial stdio
+	python3 scripts/trace_readable.py $(TARGET_TRACE) --tasks
 
 trace_graph: $(TARGET_TRACE)
 	python3 scripts/trace.py $(TARGET_TRACE)

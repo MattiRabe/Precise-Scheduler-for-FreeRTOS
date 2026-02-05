@@ -516,8 +516,20 @@ PRIVILEGED_DATA static StackType_t *pxSrtStack;
 PRIVILEGED_DATA static uint32_t ulSrtStackSize;
 #endif
 
-#ifndef traceTASK_DEADLINE_MISS
-#define traceTASK_DEADLINE_MISS(pxTask) do { } while (0)
+#ifndef traceTASK_HRT_DEADLINE_MISS
+#define traceTASK_HRT_DEADLINE_MISS(pxTask) do { } while (0)
+#endif
+
+#ifndef traceTASK_SRT_OVERFLOW
+#define traceTASK_SRT_OVERFLOW(pxTask) do { } while (0)
+#endif
+
+#ifndef traceTASK_HRT_COMPLETE
+#define traceTASK_HRT_COMPLETE(pxTask) do { } while (0)
+#endif
+
+#ifndef traceTASK_SRT_COMPLETE
+#define traceTASK_SRT_COMPLETE(pxTask) do { } while (0)
 #endif
 
 // Private headers:
@@ -2332,6 +2344,7 @@ void prvInitHrtTask(void* pvTask) {
     HRTTask_t* pxTask = (HRTTask_t*) pvTask;
     pxTask->pxTaskCode(pxTask->pvParameters);
     taskENTER_CRITICAL();
+    traceTASK_HRT_COMPLETE((&pxTask->xTCB));
     prvTerminateTask(&pxTask->xTCB);
     taskEXIT_CRITICAL();
     taskYIELD_WITHIN_API();
@@ -2343,6 +2356,7 @@ void prvInitSrtTask(void* pvTask) {
     SRTTask_t* pxTask = (SRTTask_t*) pvTask;
     pxTask->pxTaskCode(pxTask->pvParameters);
     taskENTER_CRITICAL();
+    traceTASK_SRT_COMPLETE((&pxTask->xTCB));
     prvTerminateTask(&pxTask->xTCB);
     taskEXIT_CRITICAL();
     taskYIELD_WITHIN_API();
@@ -5205,7 +5219,7 @@ BaseType_t xTaskIncrementTick( void )
     BaseType_t xEndTimeReached = pxCurrentHRT && xSubframeTickEnd >= pxCurrentHRT->ulEndTime;
     
     if (xEndTimeReached == pdTRUE && !xTaskIsTerminated(&pxCurrentHRT->xTCB)) {
-        traceTASK_DEADLINE_MISS(&pxCurrentHRT->xTCB);
+        traceTASK_HRT_DEADLINE_MISS((&pxCurrentHRT->xTCB));
         
         prvTerminateTask(&pxCurrentHRT->xTCB);
         xSwitchRequired = pdTRUE;
@@ -5230,6 +5244,8 @@ BaseType_t xTaskIncrementTick( void )
     if(xSubframeTick == 0) {
         
         if(pxCurrentSRT && !xTaskIsTerminated(&pxCurrentSRT->xTCB)){
+            traceTASK_SRT_OVERFLOW((&pxCurrentHRT->xTCB));
+
             prvTerminateTask(&pxCurrentSRT->xTCB);
             xSwitchRequired = pdTRUE; 
         }

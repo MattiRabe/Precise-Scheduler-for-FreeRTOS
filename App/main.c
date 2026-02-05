@@ -63,9 +63,6 @@ void prvHrtTaskSimulateInfiniteWork(void *pvParameters) {
     while (1) {
         /* Empty loop simulates computational work */
     }
-
-    // This line will never be reached
-    printf("[ %lu ] %s END\n", xTaskGetTickCount(), pcTaskGetName(NULL));
 }
 
 /**
@@ -93,8 +90,6 @@ void prvHrtTaskSimulateWork(void *pvParameters)
     while (xTaskGetTickCount() < xEndTime) {
         /* Empty loop simulates computational work */
     }
-
-    printf("[ %lu ] %s END\n", xTaskGetTickCount(), pcTaskGetName(NULL));
 }
 
 /**
@@ -127,6 +122,4 @@ void prvSrtTaskSimulateWork(void *pvParameters)
         /* Empty loop simulates computational work */
         // todo: make this count actual time spent running.
     }
-
-    printf("[ %lu ] %s END\n", xTaskGetTickCount(), pcTaskGetName(NULL));
 }
