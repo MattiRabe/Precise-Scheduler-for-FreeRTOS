@@ -147,7 +147,7 @@ def write_setup_c(profile_dir: Path, allocation: str, hrt_tasks: list[dict], srt
 
         f.write("}\n\n")
 
-        funcs = set()
+        funcs = set() # same function might be used in multiple tasks, so we use a set to avoid duplicates
         funcs.update(t["pxTaskCode"] for t in hrt_tasks)
         funcs.update(t["pxTaskCode"] for t in srt_tasks)
 
@@ -172,7 +172,7 @@ def allocation_type():
     dynamic_val = 1 if "Dynamic" in allocation else 0
     return allocation, static_val, dynamic_val
 
-def add_HRT_task(hrt_tasks: list[dict], allocation: str):
+def add_HRT_task(hrt_tasks: list[dict], allocation: str, subframe_count_per_major: int, subframe_duration_ms: int):
     idx = len(hrt_tasks)
 
     questions = [
@@ -213,8 +213,14 @@ def add_HRT_task(hrt_tasks: list[dict], allocation: str):
         print_error("\n Invalid numeric input. \n")
         return
 
-    if ulEndTime < ulStartTime:
-        print_error("\n End time must be greater than or equal to start time. \n")
+    if ulEndTime <= ulStartTime:
+        print_error("\n End time must be greater than start time. \n")
+        return
+    if ulEndTime > subframe_duration_ms:
+        print_error(f"\n End time must be less than or equal to subframe duration ({subframe_duration_ms} ms). \n")
+        return
+    if ulSubframeId >= subframe_count_per_major:
+        print_error(f"\n Subframe ID must be less than subframe count per major ({subframe_count_per_major}). \n")
         return
 
     handle_name = f"xHrtHandle{idx}"
@@ -231,12 +237,28 @@ def add_HRT_task(hrt_tasks: list[dict], allocation: str):
 
     if allocation == "Static":
         task["buffer_name"] = f"xHrtTaskBuffer{idx}"
+    
+    # Overlap check within the same subframe: [start, end)
+    for t in hrt_tasks:
+        if t["ulSubframeId"] != ulSubframeId:
+            continue
+        
+        existing_start = t["ulStartTime"]
+        existing_end = t["ulEndTime"]
+
+        # DON'T overlap if new_end <= old_start or new_start >= old_end 
+        if ulStartTime < existing_end and ulEndTime > existing_start:
+            print_error(
+                f"\n Overlap detected in subframe {ulSubframeId}: "
+                f"new [{ulStartTime}, {ulEndTime}) overlaps with "
+                f"task '{t.get('pcName', '')}' [{existing_start}, {existing_end}). \n"
+            )
+            return
 
     hrt_tasks.append(task)
-
     print_success(f"\n HRT task {idx} successfully added. \n")
 
-def add_SRT_task(srt_tasks: list[dict], allocation: str):
+def add_SRT_task(srt_tasks: list[dict], allocation: str, subframe_count_per_major: int):
     idx = len(srt_tasks)
 
     questions = [
@@ -265,6 +287,10 @@ def add_SRT_task(srt_tasks: list[dict], allocation: str):
         print_error("\n ulSubframeId must be a non-negative integer. \n")
         return
     ulSubframeId = int(value)
+
+    if ulSubframeId >= subframe_count_per_major:
+        print_error(f"\n Subframe ID must be less than subframe count per major ({subframe_count_per_major}). \n")
+        return
 
     task = {
         "pxTaskCode": pxTaskCode,
@@ -307,10 +333,10 @@ def main():
             return        
         elif answers['choice'] == 'Create new HRT task':
             print_info("\n Creating new HRT task...")
-            add_HRT_task(hrt_tasks, allocation)
+            add_HRT_task(hrt_tasks, allocation, subframe_count_per_major, subframe_duration_ms )
         elif answers['choice'] == 'Create new SRT task':
             print_info("\n Creating new SRT task...")
-            add_SRT_task(srt_tasks, allocation)
+            add_SRT_task(srt_tasks, allocation, subframe_count_per_major)
         elif answers['choice'] == 'Save and exit':
             print_info("\n Saving and exiting... \n")
             profiles_dir = find_profiles_dir() # finds the profiles directory
@@ -326,7 +352,7 @@ def main():
         elif answers['choice'] == 'Exit without saving':
             questions = [
                 inquirer.List('exit without saving',
-                              message = "Are you sure you want to exit? All your saves will be lost",
+                              message = "Are you sure you want to quit? All your progress will be lost.",
                               choices=['Yes', 'No'],
                               default="No",
                               )                
