@@ -6,6 +6,7 @@
 
 #include "uart.h"
 #include "printf/printf.h"
+#include "timer.h"
 
 inline void putchar_(char c) { UART_putchar(c); }
 

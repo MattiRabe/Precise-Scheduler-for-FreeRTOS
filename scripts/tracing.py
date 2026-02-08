@@ -78,7 +78,7 @@ class TraceMonitor:
         timing = int(parts[0])
         event = parts[1].replace("_END", "")
         ended = parts[1].endswith("END")
-        name = parts[2] if event == "TASK" else event
+        name = "SysTick" if event == "SysTick" else parts[2]
 
         if self.log_traces:
             if event == "COMPLETE":
