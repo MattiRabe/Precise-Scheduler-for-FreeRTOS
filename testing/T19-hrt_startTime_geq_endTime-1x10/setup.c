@@ -1,7 +1,7 @@
 #include "FreeRTOS.h"
 #include "setup.h"
 #include "task.h"
-#include <stdio.h>
+#include "printf/printf.h"
 
 // Test scheduler with HRT tasks that have start time greater than or equal to end time (invalid configuration)
 
@@ -9,14 +9,16 @@ void PROFILE_setup(void)
 {
     // Task HRT-0: start time == end time (invalid)
     if (xTaskHrtCreate(prvHrtTaskSimulateWork, "HRT-0", NULL, 0, 2, 2, NULL) != pdTRUE) {
-        printf("FAIL\n");
-        return;
+        printf("[PASS] HRT create with start = end time\n");
+    } else {
+        printf("[FAIL] HRT create with start = end time\n");
     }
     
     // Task HRT-1: start time > end time (invalid)
     if (xTaskHrtCreate(prvHrtTaskSimulateWork, "HRT-1", NULL, 0, 7, 5, NULL) != pdTRUE) {
-        printf("FAIL\n");
-        return;
+        printf("[PASS] HRT create with start > end time\n");
+    } else {
+        printf("[FAIL] HRT create with start > end time\n");
     }
 
     vPrintMajorSubframes();

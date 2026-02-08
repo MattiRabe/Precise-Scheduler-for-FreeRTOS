@@ -5244,7 +5244,7 @@ BaseType_t xTaskIncrementTick( void )
     if(xSubframeTick == 0) {
         
         if(pxCurrentSRT && !xTaskIsTerminated(&pxCurrentSRT->xTCB)){
-            traceTASK_SRT_OVERFLOW((&pxCurrentHRT->xTCB));
+            traceTASK_SRT_OVERFLOW((&pxCurrentSRT->xTCB));
 
             prvTerminateTask(&pxCurrentSRT->xTCB);
             xSwitchRequired = pdTRUE; 

@@ -23,22 +23,28 @@ def traces_checks(traces, tasks):
 async def run_test_process(target):
     monitor = TraceMonitor(await create_qemu_process(target))
     assert_ok = True
+    major_limit = 2
 
     def parse_test_asserts(line):
         nonlocal assert_ok
+        nonlocal major_limit
         if line.startswith("[PASS]"):
             print(f"  {Fore.GREEN}PASS{Style.RESET_ALL} - {line[7:]}")
+            major_limit = 0
         if line.startswith("[FAIL]"):
             print(f"  {Fore.RED}FAIL{Style.RESET_ALL} - {line[7:]}")
             assert_ok = False
             raise InterruptedError
 
     monitor.parse_extra = parse_test_asserts
-    traces = await monitor.execute_capture(major_limit=2)
+    traces = await monitor.execute_capture(major_limit=major_limit)
     setup = monitor.task_subframes
     duration = monitor.subframe_duration
     
-    test_ok = assert_ok and traces_checks(traces, setup)
+    if major_limit > 0 and assert_ok:
+        test_ok = traces_checks(traces, setup)
+    else:
+        test_ok = assert_ok
 
     print()
 

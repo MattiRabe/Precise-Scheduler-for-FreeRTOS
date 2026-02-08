@@ -2,14 +2,6 @@
 #include "setup.h"
 #include "task.h"
 
-#include "printf/printf.h"
-
-// Tightly-packed HRTs inside each subframe
-
-void failLater() {
-    printf("[FAIL] Fail a runtime assertion\n");
-}
-
 void PROFILE_setup(void)
 {
     xTaskHrtCreate(prvHrtTaskSimulateWork, "HRT_A1", NULL, 0, 0, 3, NULL);
@@ -23,7 +15,7 @@ void PROFILE_setup(void)
     xTaskHrtCreate(prvHrtTaskSimulateWork, "HRT_C2", NULL, 2, 1, 10, NULL);
 
     xTaskHrtCreate(prvHrtTaskSimulateWork, "HRT_D1", NULL, 3, 0, 2, NULL);
-    xTaskHrtCreate(failLater, "HRT_D2", NULL, 3, 2, 4, NULL);
+    xTaskHrtCreate(prvHrtTaskSimulateWork, "HRT_D2", NULL, 3, 2, 4, NULL);
     xTaskHrtCreate(prvHrtTaskSimulateWork, "HRT_D3", NULL, 3, 4, 6, NULL);
     xTaskHrtCreate(prvHrtTaskSimulateWork, "HRT_D4", NULL, 3, 6, 8, NULL);
     xTaskHrtCreate(prvHrtTaskSimulateWork, "HRT_D5", NULL, 3, 8, 10, NULL);

@@ -1,7 +1,7 @@
 #include "FreeRTOS.h"
 #include "setup.h"
 #include "task.h"
-#include <stdio.h>
+#include "printf/printf.h"
 
 // Test scheduler with overlapping HRT tasks
 
