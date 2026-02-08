@@ -57,8 +57,6 @@ void prvHrtTaskSimulateInfiniteWork(void *pvParameters) {
     TickType_t xStartTick = xTaskGetTickCount();
     HRTHandle_t pxTask = (HRTHandle_t) xTaskGetCurrentTaskHandle();
 
-    printf("[ %lu ] %s START\n", xStartTick, pcTaskGetName(NULL));
-    
     // Busy-waiting indefinitely
     while (1) {
         /* Empty loop simulates computational work */
@@ -77,8 +75,6 @@ void prvHrtTaskSimulateWork(void *pvParameters)
     TickType_t xStartTick = xTaskGetTickCount();
     HRTHandle_t pxTask = (HRTHandle_t) xTaskGetCurrentTaskHandle();
 
-    printf("[ %lu ] %s START\n", xStartTick, pcTaskGetName(NULL));
-    
     // Compute max duration
     uint32_t ulMaxDuration = pxTask->ulEndTime - pxTask->ulStartTime;
     
@@ -107,8 +103,6 @@ void prvSrtTaskSimulateWork(void *pvParameters)
     TickType_t xStartTick = xTaskGetTickCount();
     HRTHandle_t pxTask = (HRTHandle_t) xTaskGetCurrentTaskHandle();
 
-    printf("[ %lu ] %s START\n", xStartTick, pcTaskGetName(NULL));
-    
     // Use CLZ to obtain a well-distributed workload
     // logarithmic distribution (avoid uniform distribution to be more realistic)
 

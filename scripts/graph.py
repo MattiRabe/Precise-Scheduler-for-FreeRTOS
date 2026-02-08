@@ -5,13 +5,14 @@ from matplotlib.ticker import FuncFormatter
 
 from debug import capture_traces
 
-def plot_gantt(gantt_data, splits): # partially ChatGPT generated
+def plot_gantt(gantt_data, splits, fix_t_max=None, tasks=[]): # partially ChatGPT generated
     # Detect which special system events are present
     has_pendsv = any(name == "PendSV" for _, name, _ in gantt_data)
     task_rows = ["Tasks", "PendSV", "SysTick"] if has_pendsv else ["Tasks", "SysTick"]
 
     # Timeline splits
     t_min, t_max = gantt_data[0][0], gantt_data[-1][2]
+    t_max = fix_t_max if fix_t_max else t_max
     slice_size = (t_max - t_min) / splits
     intervals = [(t_min + i * slice_size, t_min + (i + 1) * slice_size) for i in range(splits)]
 
@@ -25,6 +26,14 @@ def plot_gantt(gantt_data, splits): # partially ChatGPT generated
         axes = [axes]
 
     for ax, (rs, re) in zip(axes, intervals):
+        if tasks:
+            for start, end in tasks:
+                if end < rs or start > re:
+                    continue
+                cs, ce = max(start, rs), min(end, re)
+                ax.hlines(-0.6, cs, ce, colors="black", linewidth=2)
+                ax.vlines([cs, ce], -0.6, -0.5, colors="black", linewidth=2)
+
         for start, name, end in gantt_data:
             if end < rs or start > re:
                 continue  # skip bars fully outside
@@ -40,6 +49,10 @@ def plot_gantt(gantt_data, splits): # partially ChatGPT generated
             
             if name == "SysTick":
                 ax.plot([clipped_start, clipped_start], [-0.5, has_pendsv + 1.5], color="black", linestyle="dotted")
+
+            if name == "MISS":
+                ax.plot(clipped_start, row, marker="x", color="black", markersize=10, markeredgewidth=2)
+                continue
             
             color = task_colors.get(name, "lightgray")
             ax.barh(row, clipped_end - clipped_start, left=clipped_start, color=color, edgecolor="black", height=0.8)

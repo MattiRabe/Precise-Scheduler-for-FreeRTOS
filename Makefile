@@ -113,10 +113,10 @@ debug_graph: $(TARGET)
 	python3 scripts/graph.py $(TARGET)
 
 trace: $(TARGET_TRACE)
-	python3 scripts/trace_readable.py $(TARGET_TRACE) --tasks
+	python3 scripts/tracing.py $(TARGET_TRACE) --traces
 
 trace_graph: $(TARGET_TRACE)
-	python3 scripts/trace.py $(TARGET_TRACE)
+	python3 scripts/tracing.py $(TARGET_TRACE) --graph --prints
 
 TEST_SUBDIRS := $(wildcard $(TESTS)/T*)
 TEST_TARGETS := $(foreach dir,$(TEST_SUBDIRS),$(OUT)/$(dir)/trace.elf)
