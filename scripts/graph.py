@@ -5,7 +5,7 @@ from matplotlib.ticker import FuncFormatter
 
 from debug import capture_traces
 
-def plot_gantt(gantt_data, splits, fix_t_max=None, tasks=[]): # partially ChatGPT generated
+def plot_gantt(gantt_data, splits, fix_t_max=None, tasks=[]):
     # Detect which special system events are present
     has_pendsv = any(name == "PendSV" for _, name, _ in gantt_data)
     task_rows = ["Tasks", "PendSV", "SysTick"] if has_pendsv else ["Tasks", "SysTick"]

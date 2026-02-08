@@ -110,22 +110,22 @@ make trace TEST=XX
 ### T16-hrt_overlapping-1x10
 - Purpose: overlapping HRT windows.
 - Scenario: multiple HRT tasks are scheduled with overlapping start/end times within a single subframe.
-- What to verify: scheduler correctly manages overlapping HRTs, either by rejecting the tasks or by not scheduling them.
+- What to verify: scheduler correctly manages overlapping HRTs, either by rejecting the tasks or by not scheduling them, without affecting system stability.
 
 ### T17-non_existing_subframe-1x10
 - Purpose: invalid subframe assignment.
-- Scenario: HRT tasks are assigned to subframes that do not exist in the current major frame configuration.
-- What to verify: scheduler properly handles invalid subframe assignments, either by rejecting the task or by not scheduling it.
+- Scenario: HRT/SRT tasks are assigned to subframes that do not exist in the current major frame configuration.
+- What to verify: scheduler properly handles invalid subframe assignments, either by rejecting the task or by not scheduling it, without affecting system stability.
 
 ### T18-hrt_overlap_subframe_end-2x10
 - Purpose: HRT window crossing subframe boundaries.
 - Scenario: HRT tasks are configured with end times that extend beyond the end of their assigned subframe, overlapping into the next subframe.
-- What to verify: scheduler correctly handles HRTs that overlap subframe boundaries, either by rejecting the task or by not scheduling it.
+- What to verify: scheduler correctly handles HRTs that overlap subframe boundaries, either by rejecting the task or by not scheduling it, without affecting system stability.
 
 ### T19-hrt_startTime_geq_endTime-1x10
 - Purpose: invalid HRT window (start >= end).
 - Scenario: HRT tasks are created with start times greater than or equal to their end times, representing an invalid configuration.
-- What to verify: scheduler detects and handles invalid HRT window configurations, ensuring such tasks are not scheduled.
+- What to verify: scheduler detects and correctly handles invalid HRT window configurations, either by rejecting the task or by not scheduling it, without affecting system stability.
 
 ## What to look for when you run a test
 - `vPrintMajorSubframes()` output — confirms your intended timeline and task placements.

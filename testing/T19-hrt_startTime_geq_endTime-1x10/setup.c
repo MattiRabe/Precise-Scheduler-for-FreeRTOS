@@ -9,16 +9,16 @@ void PROFILE_setup(void)
 {
     // Task HRT-0: start time == end time (invalid)
     if (xTaskHrtCreate(prvHrtTaskSimulateWork, "HRT-0", NULL, 0, 2, 2, NULL) != pdTRUE) {
-        printf("[PASS] HRT create with start = end time\n");
+        printf("[PASS] HRT create with start time = end time\n");
     } else {
-        printf("[FAIL] HRT create with start = end time\n");
+        printf("[FAIL] HRT create with start time = end time\n");
     }
     
     // Task HRT-1: start time > end time (invalid)
     if (xTaskHrtCreate(prvHrtTaskSimulateWork, "HRT-1", NULL, 0, 7, 5, NULL) != pdTRUE) {
-        printf("[PASS] HRT create with start > end time\n");
+        printf("[PASS] HRT create with start time > end time\n");
     } else {
-        printf("[FAIL] HRT create with start > end time\n");
+        printf("[FAIL] HRT create with start time > end time\n");
     }
 
     vPrintMajorSubframes();
