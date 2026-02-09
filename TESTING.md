@@ -109,8 +109,8 @@ make trace TEST=XX
 
 ### T16-hrt_overlapping-1x10
 - Purpose: overlapping HRT windows.
-- Scenario: multiple HRT tasks are scheduled with overlapping start/end times within a single subframe.
-- What to verify: scheduler correctly manages overlapping HRTs, either by rejecting the tasks or by not scheduling them, without affecting system stability.
+- Scenario: multiple HRT tasks are submitted with start/end times that overlap with an already accepted HRT task within the same subframe.
+- What to verify: scheduler correctly manages overlapping HRTs in all possible scenarios (left overlapping, center overlapping, right overlapping, wrap overlapping), either by rejecting the tasks or by not scheduling them, without affecting system stability.
 
 ### T17-non_existing_subframe-1x10
 - Purpose: invalid subframe assignment.
