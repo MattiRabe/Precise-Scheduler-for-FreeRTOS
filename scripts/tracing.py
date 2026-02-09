@@ -91,7 +91,7 @@ class TraceMonitor:
         
         if self.output is not None:
             if event == "MISS":
-                self.output.append((timing, name, timing))
+                self.output.append((timing, "MISS", timing))
 
             if event in ("TASK", "SysTick") and not ended:
                 self.active[name] = len(self.output)
@@ -104,6 +104,9 @@ class TraceMonitor:
                     self.output[index] = (start, name, timing)
             
         if self.tick_limit and timing >= self.tick_limit:
+            for name, index in self.active.items():
+                start, _, _ = self.output[index]
+                self.output[index] = (start, name, timing)
             raise InterruptedError()
         
     def print_trace(self, timing, task, event):
@@ -111,6 +114,15 @@ class TraceMonitor:
             print(f"[{timing/25000:10.3f} ms ] {task} {event.value}")
 
         self.last_event = event
+
+    def show_graph(self, splits, fix_t_max):
+        tasks = []
+        for i, subframe in enumerate(self.task_subframes):
+            for _, start, end in subframe["HRT"]:
+                base = 25000 * self.subframe_duration * i
+                tasks.append((base + start*25000, base + end*25000))
+
+        plot_gantt(self.output, splits=splits, fix_t_max=fix_t_max, tasks=tasks)
 
 
 async def create_qemu_process(target):
@@ -131,14 +143,10 @@ async def main():
 
     try:
         if "--graph" in sys.argv:
-            trace = await monitor.execute_capture(major_limit=MAJORS)
-            tasks = []
-            for i, subframe in enumerate(monitor.task_subframes):
-                for _, start, end in subframe["HRT"]:
-                    base = 25000 * monitor.subframe_duration * i
-                    tasks.append((base + start*25000, base + end*25000))
-
-            plot_gantt(trace, splits=MAJORS, tasks=tasks)
+            await monitor.execute_capture(major_limit=MAJORS)
+            for x in monitor.output:
+                print(x)
+            monitor.show_graph(splits=MAJORS)
         else:
             await monitor.execute()
     finally:

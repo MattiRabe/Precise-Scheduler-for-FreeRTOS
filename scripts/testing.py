@@ -1,6 +1,8 @@
+import json
 import sys
 import asyncio
 from pathlib import Path
+from itertools import chain
 
 import inquirer
 from colorama import Fore, Style
@@ -10,6 +12,7 @@ from tracing import create_qemu_process, TraceMonitor
 
 TESTS = sys.argv[1:]
 TICKS_PER_MS = 25000
+TOLERANCE = TICKS_PER_MS // 20
 
 def _overlaps(a_start, a_end, b_start, b_end):
     return a_start < b_end and a_end > b_start
@@ -18,54 +21,45 @@ def check_hrt_runs_once_per_subframe(traces, task_subframes, subframe_duration_m
     sf_ticks = TICKS_PER_MS * subframe_duration_ms
     major_ticks = sf_ticks * len(task_subframes)
 
-    # Expected HRT names per subframe
-    expected_hrt = []
-    for sub in task_subframes:
-        expected_hrt.append([name for name, _, _ in sub.get("HRT", [])])
+    subframe_hrts = [subframe["HRT"] for subframe in task_subframes]
 
-    # Collect occurrences per (major, subframe, task):
-    # - real_slices: list of (s,e) with s < e
-    # - markers: list of s where s == e so deadline miss because no end to that HRT task
-    real_slices = {}
-    markers = {}
+    schedule = []
+    for i, tasks in enumerate(subframe_hrts):
+        subframe_s = sf_ticks * i
+        schedule.append({name: (subframe_s + s*TICKS_PER_MS,subframe_s + e*TICKS_PER_MS) for name, s, e in tasks})
 
-    for s, name, e in traces:
-        major_idx = s // major_ticks
-        if major_idx >= major_limit:
-            continue
+    hrt_names = set(chain.from_iterable(x.keys() for x in schedule))
+    hrt_traces = [(s,name,e) for (s,name,e) in traces if name in hrt_names]
+    hrt_bursts = {name: 0 for name in hrt_names} # count number of task burts
 
+    for s, name, e in hrt_traces:
         sf = (s % major_ticks) // sf_ticks
 
-        if name not in expected_hrt[sf]:
-            continue
+        if name not in schedule[sf]:
+            print(f"  {Fore.RED}FAIL{Style.RESET_ALL} - HRT '{name}' started outside subframe {sf}")
+            return False
+        
+        major_s = hrt_bursts[name] * major_ticks
+        task_start, task_end = schedule[sf][name]
 
-        key = (major_idx, sf, name)
+        if s > major_s + task_start + TOLERANCE:
+            print(f"  {Fore.RED}FAIL{Style.RESET_ALL} - HRT '{name}' started after maximum tolerance")
+            return False
 
-        if s < e:
-            real_slices.setdefault(key, []).append((s, e))
-        else:
-            # s == e (MISS/COMPLETE marker or unclosed start)
-            markers.setdefault(key, []).append(s)
+        if e > major_s + task_end + TOLERANCE:
+            print(f"  {Fore.RED}FAIL{Style.RESET_ALL} - HRT '{name}' run after deadline + tolerance")
+            return False
 
-    # For each expected (major, subframe, hrt), decide the count:
-    # prefer real slices; otherwise fall back to markers.
-    for major_idx in range(major_limit):
-        for sf, names in enumerate(expected_hrt):
-            for hrt_name in names:
-                key = (major_idx, sf, hrt_name)
+        hrt_bursts[name] += 1
+    
+    print(f"  {Fore.GREEN}PASS{Style.RESET_ALL} - HRT run in expected time regions")
 
-                if key in real_slices:
-                    count = len(real_slices[key])
-                else:
-                    count = len(markers.get(key, []))
+    for name, count in hrt_bursts.items():
+        if count != major_limit:
+            print(f"  {Fore.RED}FAIL{Style.RESET_ALL} - HRT '{name}' ran {count} out of {major_limit} majors")
+            return False
 
-                if count != 1:
-                    print(
-                        f"    HRT '{hrt_name}' start count in major {major_idx}, subframe {sf}: "
-                        f"{count} (expected 1)"
-                    )
-                    return False
-    print(f"  {Fore.GREEN}PASS{Style.RESET_ALL} - HRT run once per subframe")
+    print(f"  {Fore.GREEN}PASS{Style.RESET_ALL} - HRT tasks run exactly once per subframe")
     return True
 
 def check_srt_order_and_subframe(traces, task_subframes, subframe_duration_ms, major_limit):
@@ -96,7 +90,7 @@ def check_srt_order_and_subframe(traces, task_subframes, subframe_duration_ms, m
 
         # SRT must not start in a subframe where it's not configured
         if name not in expected[sf]:
-            print(f"    SRT '{name}' started in wrong subframe {sf} (major {major_idx})")
+            print(f"    SRT '{name}' started outside subframe {sf}")
             return False
 
         key = (major_idx, sf)
@@ -131,14 +125,11 @@ def check_srt_order_and_subframe(traces, task_subframes, subframe_duration_ms, m
     return True
 
 
-
-def traces_checks(traces, tasks, duration, major_limit):
-    if not check_hrt_runs_once_per_subframe(traces, tasks, duration, major_limit):
-        print(f"  {Fore.RED}FAIL{Style.RESET_ALL} - HRT check failed")
+def traces_checks(traces, subframe_tasks, duration, major_limit):
+    if not check_hrt_runs_once_per_subframe(traces, subframe_tasks, duration, major_limit):
         return False
 
-    if not check_srt_order_and_subframe(traces, tasks, duration, major_limit):
-        print(f"  {Fore.RED}FAIL{Style.RESET_ALL} - SRT check failed")
+    if not check_srt_order_and_subframe(traces, subframe_tasks, duration, major_limit):
         return False
 
     return True
@@ -177,8 +168,8 @@ async def run_test_process(target):
         confirm = inquirer.prompt([question])["proceed"]
 
         if confirm:
-            cpu_ticks = 25000 * duration * len(setup) # extend unfinished graph
-            plot_gantt(traces, fix_t_max=cpu_ticks, splits=(2 * len(setup)))
+            cpu_ticks = 25000 * duration * len(setup) * major_limit # extend unfinished graph
+            monitor.show_graph(fix_t_max=cpu_ticks, splits=(2 * len(setup)))
 
     return test_ok
 
