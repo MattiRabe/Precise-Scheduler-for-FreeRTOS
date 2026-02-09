@@ -115,7 +115,7 @@ class TraceMonitor:
 
         self.last_event = event
 
-    def show_graph(self, splits, fix_t_max):
+    def show_graph(self, splits=None, fix_t_max=None):
         tasks = []
         for i, subframe in enumerate(self.task_subframes):
             for _, start, end in subframe["HRT"]:

@@ -29,6 +29,8 @@ def check_hrt_runs_once_per_subframe(traces, task_subframes, subframe_duration_m
         schedule.append({name: (subframe_s + s*TICKS_PER_MS,subframe_s + e*TICKS_PER_MS) for name, s, e in tasks})
 
     hrt_names = set(chain.from_iterable(x.keys() for x in schedule))
+    if not hrt_names:
+        return True
     hrt_traces = [(s,name,e) for (s,name,e) in traces if name in hrt_names]
     hrt_bursts = {name: 0 for name in hrt_names} # count number of task burts
 
@@ -52,7 +54,7 @@ def check_hrt_runs_once_per_subframe(traces, task_subframes, subframe_duration_m
 
         hrt_bursts[name] += 1
     
-    print(f"  {Fore.GREEN}PASS{Style.RESET_ALL} - HRT run in expected time regions")
+    print(f"  {Fore.GREEN}PASS{Style.RESET_ALL} - HRT tasks run in expected time regions")
 
     for name, count in hrt_bursts.items():
         if count != major_limit:
@@ -66,22 +68,14 @@ def check_srt_order_and_subframe(traces, task_subframes, subframe_duration_ms, m
     sf_ticks = TICKS_PER_MS * subframe_duration_ms
     major_ticks = sf_ticks * len(task_subframes)
 
-    expected = [sub.get("SRT", []) for sub in task_subframes]
-    expected_all = {name for srt_list in expected for name in srt_list}
+    expected = [subframe["SRT"] for subframe in task_subframes]
+    expected_all = set(name for srt_list in expected for name in srt_list)
+    if not expected_all:
+        return True
+    srt_traces = [(s,name,e) for (s,name,e) in traces if name in expected_all]
+    ran_tasks = {}
 
-    # first_start[(major_idx, sf)][task] = first start tick (ignore preemption)
-    first_start = {}
-
-    for s, name, e in traces:
-        # Ignore marker-only events (MISS/COMPLETE recorded as (t, name, t))
-        # For SRT ordering we care about actual "start slices"; markers would add noise.
-        if s == e:
-            continue
-
-        # Ignore tasks not configured as SRT anywhere
-        if name not in expected_all:
-            continue
-
+    for s, name, e in srt_traces:
         major_idx = s // major_ticks
         if major_idx >= major_limit:
             continue
@@ -90,38 +84,51 @@ def check_srt_order_and_subframe(traces, task_subframes, subframe_duration_ms, m
 
         # SRT must not start in a subframe where it's not configured
         if name not in expected[sf]:
-            print(f"    SRT '{name}' started outside subframe {sf}")
+            print(f"  {Fore.RED}FAIL{Style.RESET_ALL} - SRT '{name}' started outside subframe {sf}")
             return False
 
-        key = (major_idx, sf)
-        bucket = first_start.setdefault(key, {})
+        task_end = major_idx * major_ticks + sf * sf_ticks + sf_ticks 
 
-        # Keep only the first start for this SRT in this (major, subframe)
-        if name not in bucket:
-            bucket[name] = s
+        if e > task_end + TOLERANCE:
+            print(f"  {Fore.RED}FAIL{Style.RESET_ALL} - SRT '{name}' run after subframe end + tolerance")
+            return False
+        
+
+        key = (major_idx, sf)
+        ran_tasks.setdefault(key, []).append(name)
+                
+    print(f"  {Fore.GREEN}PASS{Style.RESET_ALL} - SRT tasks run in expected subframes")
 
     # Verify order for each captured (major, subframe); partial execution is allowed
-    for major_idx in range(major_limit):
-        for sf, expected_list in enumerate(expected):
-            if not expected_list:
-                continue
-
-            bucket = first_start.get((major_idx, sf), {})
-            if not bucket:
-                continue  # no SRT started here -> ok (partial execution allowed)
-
-            got = sorted(bucket, key=bucket.get)
-
-            # Check relative order: indices must be increasing in expected_list
-            pos = {name: i for i, name in enumerate(expected_list)}
-            indices = [pos[n] for n in got]
-
-            if any(indices[i] >= indices[i + 1] for i in range(len(indices) - 1)):
-                print(f"    SRT order violation in major {major_idx}, subframe {sf}")
-                print(f"      expected: {expected_list}")
-                print(f"      got:      {got}")
+    for (major_idx, sf), bucket in ran_tasks.items():
+        expected_list = expected[sf]
+        indices = [expected_list.index(x) for x in bucket]  
+        
+        for i in range(len(indices) - 1):
+            if indices[i] != indices[i + 1] and indices[i]+1 != indices[i + 1]:
+                print(f"  {Fore.RED}FAIL{Style.RESET_ALL} - SRTs {bucket[i]} and {bucket[i+1]} run out of order")
                 return False
 
+    print(f"  {Fore.GREEN}PASS{Style.RESET_ALL} - SRT tasks run in expected order")
+    return True
+
+
+# Only checks scheduler overhead without taking into account context switch related time
+def check_scheduler_overhead(traces, task_subframes, subframe_duration_ms, major_limit):
+    sf_ticks = TICKS_PER_MS * subframe_duration_ms
+    major_ticks = sf_ticks * len(task_subframes)
+    total_ticks = major_limit * major_ticks
+    running_ticks = 0
+    for s, name, e in traces:
+        if name != "SysTick":
+            running_ticks += e - s
+    
+    total_overhead = 1 - running_ticks/total_ticks
+    if total_overhead > 0.08:
+        print(f"  {Fore.RED}FAIL{Style.RESET_ALL} - Scheduler overhead is {total_overhead*100:.2f}% of total time")
+        return False
+
+    print(f"  {Fore.GREEN}PASS{Style.RESET_ALL} - Scheduler overhead is {total_overhead*100:.2f}% of total time")
     return True
 
 
@@ -131,7 +138,10 @@ def traces_checks(traces, subframe_tasks, duration, major_limit):
 
     if not check_srt_order_and_subframe(traces, subframe_tasks, duration, major_limit):
         return False
-
+    
+    if not check_scheduler_overhead(traces, subframe_tasks, duration, major_limit):
+        return False
+    
     return True
 
 
