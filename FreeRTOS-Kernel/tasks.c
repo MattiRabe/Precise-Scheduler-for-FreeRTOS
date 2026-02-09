@@ -5496,10 +5496,8 @@ BaseType_t xTaskIncrementTick( void )
         }
 
         /* ============== START ADDITIONAL PART :5 ============== */
-        // Moving the stack initialization here, cleaner and mandatory for SRT.
-        // Reset variables replace elegant solution ensuring strict aliasing.
-        // todo : add better description 
-
+        // Hrt and Srt task's stack will be reset when new job is selected to run
+    
         portENTER_CRITICAL();
 
         #if configENABLE_HRT_SCHEDULER
@@ -9069,6 +9067,27 @@ static void prvAddCurrentTaskToDelayedList( TickType_t xTicksToWait,
 #endif /* if ( configINCLUDE_FREERTOS_TASK_C_ADDITIONS_H == 1 ) */
 /*-----------------------------------------------------------*/
 
+/* ============== START ADDITIONAL PART :6 ============== */
+#if (configKERNEL_PROVIDED_STATIC_MEMORY == 1)
+#if (configENABLE_HRT_SCHEDULER == 1)
+void vApplicationGetHrtStackMemory(StackType_t **ppxStackBuffer, uint32_t *pulStackSize) {
+    static StackType_t myHrtStack[configHRT_TASKS_STACK_SIZE];
+    *ppxStackBuffer = myHrtStack;
+    *pulStackSize = configHRT_TASKS_STACK_SIZE;
+}
+#endif /* if (configENABLE_HRT_SCHEDULER == 1) */
+
+#if (configENABLE_SRT_SCHEDULER == 1)
+void vApplicationGetSrtStackMemory(StackType_t **ppxStackBuffer, uint32_t *pulStackSize) {
+    static StackType_t mySrtStack[configSRT_TASKS_STACK_SIZE];
+    *ppxStackBuffer = mySrtStack;
+    *pulStackSize = configSRT_TASKS_STACK_SIZE;
+}
+#endif /* if (configENABLE_SRT_SCHEDULER == 1) */
+#endif /* if (configKERNEL_PROVIDED_STATIC_MEMORY == 1) */
+/* ================ END ADDITIONAL PART ================= */
+
+
 #if ( ( configSUPPORT_STATIC_ALLOCATION == 1 ) && ( configKERNEL_PROVIDED_STATIC_MEMORY == 1 ) && ( portUSING_MPU_WRAPPERS == 0 ) )
 
 /*
@@ -9089,23 +9108,7 @@ static void prvAddCurrentTaskToDelayedList( TickType_t xTicksToWait,
         *ppxIdleTaskStackBuffer = &( uxIdleTaskStack[ 0 ] );
         *puxIdleTaskStackSize = configMINIMAL_STACK_SIZE;
     }
-
-    /* ============== START ADDITIONAL PART :6 ============== */
-
-    void vApplicationGetHrtStackMemory(StackType_t **ppxStackBuffer, uint32_t *pulStackSize) {
-        static StackType_t myHrtStack[configHRT_TASKS_STACK_SIZE];
-        *ppxStackBuffer = myHrtStack;
-        *pulStackSize = configHRT_TASKS_STACK_SIZE;
-    }
-
-    void vApplicationGetSrtStackMemory(StackType_t **ppxStackBuffer, uint32_t *pulStackSize) {
-        static StackType_t mySrtStack[configSRT_TASKS_STACK_SIZE];
-        *ppxStackBuffer = mySrtStack;
-        *pulStackSize = configSRT_TASKS_STACK_SIZE;
-    }
-
-    /* ================ END ADDITIONAL PART ================= */
-
+    
     #if ( configNUMBER_OF_CORES > 1 )
 
         void vApplicationGetPassiveIdleTaskMemory( StaticTask_t ** ppxIdleTaskTCBBuffer,
