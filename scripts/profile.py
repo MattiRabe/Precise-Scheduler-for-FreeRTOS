@@ -4,6 +4,8 @@ from pathlib import Path
 from colorama import Fore, Style
 
 C_IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+PROFILE_NAME_RE = re.compile(r'^[A-Za-z0-9_-]+$')
+
 
 
 def print_error(msg):
@@ -37,6 +39,53 @@ def get_next_profile_dir(profiles_dir: Path) -> Path:
             path.mkdir(parents=True, exist_ok=True)
             return path
         i += 1
+
+def validate_profile_name(name: str, profiles_dir: Path) -> str | None:
+    if not name:
+        return "Profile name cannot be empty."
+
+    if name in (".", ".."):
+        return "Profile name cannot be '.' or '..'."
+    
+    if not PROFILE_NAME_RE.match(name):
+        return "Profile name may contain only letters, numbers, '_' and '-'."
+
+    target = profiles_dir / name
+    if target.exists():
+        return f"Profile '{name}' already exists."
+
+    return None
+
+# Keeps asking until a valid, non-existing profile dir name is provided.
+def prompt_profile_dir(profiles_dir: Path) -> Path | None:
+    while True:
+        ans = inquirer.prompt(
+            [inquirer.Text("name", message="Insert new profile name (folder name)")],
+            raise_keyboard_interrupt=False,
+        )
+
+        # user pressed ESC / cancelled
+        if not ans:
+            print_info("\nCancelled. Profile not created.\n")
+            return None
+
+        name = (ans.get("name") or "").strip()
+        err = validate_profile_name(name, profiles_dir)
+
+        if err:
+            print_error(f"\nInvalid profile name: {err}\n")
+            continue
+
+        path = profiles_dir / name
+        try:
+            path.mkdir(parents=True, exist_ok=False)
+        except FileExistsError:
+            # race condition / edge-case: created between exists() and mkdir()
+            print_error(f"\nInvalid profile name: Profile '{name}' already exists.\n")
+            continue
+
+        return path
+
 
 # Writes CustomConfig.h
 def write_alloc_config(profile_dir: Path,
@@ -97,7 +146,17 @@ def write_setup_c(profile_dir: Path, allocation: str, hrt_tasks: list[dict], srt
                 for t in srt_tasks:
                     f.write(f"static SRTHandle_t {t.get('handle_name', f'xSrtHandle{0}')} = NULL;\n")
             f.write("\n")
+        
+        funcs = set() # same function might be used in multiple tasks, so we use a set to avoid duplicates
+        funcs.update(t["pxTaskCode"] for t in hrt_tasks)
+        funcs.update(t["pxTaskCode"] for t in srt_tasks)
 
+        if funcs:
+            f.write("// Task function prototypes\n")
+            for func in sorted(funcs):
+                f.write(f"void {func}(void *pvParameters);\n")
+    
+        f.write("\n")
         f.write("void setup_tasks(void)\n{\n")
 
         if not hrt_tasks and not srt_tasks:
@@ -147,14 +206,14 @@ def write_setup_c(profile_dir: Path, allocation: str, hrt_tasks: list[dict], srt
 
         f.write("}\n\n")
 
-        funcs = set() # same function might be used in multiple tasks, so we use a set to avoid duplicates
-        funcs.update(t["pxTaskCode"] for t in hrt_tasks)
-        funcs.update(t["pxTaskCode"] for t in srt_tasks)
-
         if funcs:
-            f.write("// Task function prototypes\n")
+            f.write("// Task function\n")
             for func in sorted(funcs):
-                f.write(f"void {func}(void *pvParameters);\n")
+                f.write(
+                    f"void {func}(void *pvParameters) {{\n"
+                    "\n"
+                    "}\n\n"
+                )
 
     return setup_path
 
@@ -340,12 +399,14 @@ def main():
         elif answers['choice'] == 'Save and exit':
             print_info("\n Saving and exiting... \n")
             profiles_dir = find_profiles_dir() # finds the profiles directory
-            next_profile_dir = get_next_profile_dir(profiles_dir) # gets next available number for next profile directory
+            next_profile_dir = prompt_profile_dir(profiles_dir)
+            if next_profile_dir is None:
+                continue
 
             task_config_path = write_alloc_config(next_profile_dir, static_val, dynamic_val, subframe_count_per_major, subframe_duration_ms)
             setup_path = write_setup_c(next_profile_dir, allocation, hrt_tasks, srt_tasks)
 
-            print_success(f"\n Saved: {task_config_path}")
+            print_success(f"\nSaved: {task_config_path}")
             print_success(f"Saved: {setup_path}")
             print_info("Goodbye! \n")
             return
