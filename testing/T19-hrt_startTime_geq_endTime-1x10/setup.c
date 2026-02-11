@@ -21,5 +21,12 @@ void PROFILE_setup(void)
         printf("[FAIL] HRT create with start time > end time\n");
     }
 
+    // Task HRT-2: start time < end time (valid)
+    if (xTaskHrtCreate(prvHrtTaskSimulateWork, "HRT-2", NULL, 0, 8, 10, NULL) == pdTRUE) {
+        printf("[PASS] HRT create with start time < end time\n");
+    } else {
+        printf("[FAIL] HRT create with start time < end time\n");
+    }
+
     vPrintMajorSubframes();
 }

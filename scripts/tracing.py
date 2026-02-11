@@ -113,7 +113,7 @@ class TraceMonitor:
             raise InterruptedError()
         
     def print_trace(self, timing, task, event):
-        if not self.last_event in (Task.MISS, Task.COMPLETE):
+        if not self.last_event in (Task.MISS, Task.COMPLETE, Task.OVERFLOW):
             print(f"[{timing/25000:10.3f} ms ] {task} {event.value}")
 
         self.last_event = event
