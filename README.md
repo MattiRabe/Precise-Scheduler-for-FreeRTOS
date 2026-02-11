@@ -1,21 +1,185 @@
 # 🕒 Precise Scheduler for FreeRTOS
 
-## How to run the scheduler
+## Overview
+This project extends FreeRTOS with a **deterministic, timeline-driven scheduler** designed for real-time systems.
 
-To run the scheduler, execute the following commands:
+Instead of relying on the standard priority-based preemptive scheduling model, this scheduler adopts a **time-triggered architecture** based on:
 
+- A **Major Frame**
+
+- A fixed number of **Sub-Frames**
+
+- Predefined execution slots for tasks
+
+At the end of each major frame, the scheduler **replays the same timeline**, guaranteeing deterministic repetition across frames.
+
+This approach is particularly suited for systems where strict timing constraints and predictability are required.
+
+## Scheduler Architecture
+
+### Major Frame / Sub-Frame Model
+
+- The scheduler operates within a major frame, whose duration is defined at compile time (e.g., 100 ms, 1 s).
+
+- Each major frame is divided into multiple sub-frames.
+
+- Each sub-frame contains a predefined set of tasks with assigned timing and execution order.
+
+Task activation, execution order, and timing constraints are defined at compile time, ensuring repeatable and predictable execution.
+
+## Task Classes
+
+### 🧱 Hard Real-Time (HRT) Tasks
+
+HRT tasks are executed in **fixed time slots** inside specific sub-frames.
+
+For each HRT task, the scheduler knows:
+
+- Sub-frame ID
+
+- Start time
+
+- End time (deadline)
+
+Behavior:
+
+- The task is released exactly at **ulStartTime**
+
+- It runs until completion if it finishes before **ulEndTime**
+
+- It is forcibly terminated if it exceeds its deadline
+
+Note: HRT tasks are non-preemptive once started (except for deadline enforcement).
+
+### 🌿 Soft Real-Time (SRT) Tasks
+
+SRT tasks execute during the **idle time left by HRT tasks** inside sub-frames.
+
+Characteristics:
+
+- Scheduled in fixed compile-time order (e.g., Task_X → Task_Y → Task_Z)
+
+- Preemptible by HRT tasks at any time
+
+- Best-effort execution (no deadline guarantees)
+
+---
+
+## Profiles & Configuration Model 
+
+
+### What is a Profile?
+
+A **profile** is a runtime configuration for the timeline-driven scheduler. It defines:
+
+- The **major frame** and its **sub-frame topology** (count and duration),
+- The **allocation type** (static or dynamic) for tasks and internal scheduler structures,
+- The set of **Hard Real-Time (HRT)** and **Soft Real-Time (SRT)** tasks with their execution parameters (sub-frame, start/end times, function pointer, task name).
+
+Profiles are stored under `profiles/<profile-name>/` and contain at least:
+
+- `CustomConfig.h` — profile-specific macros for sub-frame timing, allocation flags, and other settings,
+- `setup.c` — C source file that instantiates tasks according to the chosen allocation strategy.
+
+Profiles allow you to quickly switch between different scheduler configurations **without changing source code**.
+
+### Integration with the build system
+
+- Generated profiles are placed under `profiles/<profile-name>/` and automatically included in the Makefile build rules.
+
+- Using `make run PROFILE=<profile-name>` ensures that both `CustomConfig.h` and `setup.c` from the selected profile are compiled and executed.
+
+- This workflow allows iterative profile development: you can adjust HRT/SRT tasks, timeline parameters, or allocation strategies and immediately test or trace the resulting schedule.
+
+
+### Creating a Profile (Interactive Tool)
+
+You can create a new scheduler profile using the interactive Python configurator:
+
+```bash
+make profile
+# or
+python3 scripts/profile.py
 ```
-make run PROFILE=name
+
+The script will guide you through:
+
+- Selecting allocation type (Static or Dynamic)
+
+- the major frame sub-frame topology
+
+- Adding HRT and SRT tasks with their parameters
+
+
+When you choose **Save and exit**, a new profile folder is automatically created under `profiles/` (e.g., `python-profile0`).
+
+
+### Running a Profile
+
+```bash
+make run PROFILE=<profile-name>
 ```
 
-- where *name* is the name of the profile you want to run.
+Example:
 
-## Profile configuration framework
+```bash
+make run PROFILE=python-profile0
+```
+This builds and executes the scheduler using the selected profile.
 
-This repository includes a small interactive Python configuration framework that helps you create run-time profiles for the scheduler. The script guides you through selecting timeline parameters (sub-frame count and duration), choosing static vs dynamic allocation, and interactively adding HRT and SRT tasks with their parameters. When you save, the tool generates the necessary profile files and places them in the `profiles/` directory.
+
+### Tracing & Visualization
+
+To capture runtime traces for offline analysis (without interactive execution), use:
+
+```bash
+make trace PROFILE=<profile-name>
+```
+
+This target leverages the trace macros defined in `tracingConfig.h` to log HRT/SRT events and system ticks in a structured format.
 
 
-### Dependencies
+### Generate Gantt chart
+
+You can visualize task execution timelines using:
+
+```bash
+make trace_graph PROFILE=<profile-name>
+# or
+make debug_graph PROFILE=<profile-name>
+```
+- `trace_graph` generates the graph from trace logs captured with `make trace`
+
+- `debug_graph` generates the graph directly from the debug execution (current behavior of `make debug`)
+
+
+---
+
+
+## Make Targets
+
+The Makefile supports several targets for running, debugging, and analyzing the scheduler. All targets that depend on profiles require the PROFILE=<profile-name> argument. You can also use TEST=<test-name> to run specific tests.
+
+### Profile-Dependent Targets
+
+| Target | Description |
+| --- | --- |
+| `make run` | Builds and runs the scheduler for the selected profile. Specify profile with `PROFILE=<profile-name>`. |
+| `make trace` | Executes the scheduler with tracing enabled, logging task and system tick events using the trace macros. |
+| `make debug` | Runs the scheduler in debug mode, performing temporal checks and runtime assertions on HRT and SRT tasks. |
+| `make trace_graph` | Generates a graphical representation of the execution timeline using captured trace logs. |
+| `make debug_graph` | Runs the scheduler in debug mode and produces a timeline graph of task execution and temporal checks. |
+
+### Profile-Independent Targets
+
+| Target | Description |
+| --- | --- |
+| `make test` | Runs all available test cases without requiring a specific profile. Useful for verifying scheduler correctness. |
+| `make profile` | Launches the interactive Python configuration framework to create or edit a profile. Generates `CustomConfig.h` and `setup.c` in the `profiles/` directory. |
+
+---
+
+## Dependencies
 
 Requires Python 3.9+.
 
@@ -28,58 +192,7 @@ pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### Quick usage
-
-- Run the interactive configurator with the Make target or directly:
-
-    - `make profile`
-    - `python3 scripts/profile.py`
-
-- Follow the on-screen prompts to pick allocation type, sub-frame topology and to add HRT/SRT tasks.
-- When you choose "Save and exit" the script creates a new profile folder (named automatically, e.g. `python-profile0`) under `profiles/` and writes at least:
-    - `CustomConfig.h` — profile-specific configuration macros (sub-frame counts, allocation flags, etc.)
-    - `setup.c` — a C source file that instantiates the tasks you defined using the correct static/dynamic APIs.
-
-### How it integrates with the build
-
-- Generated profiles live in `profiles/<profile-name>/` and are picked up by the Makefile: use `make run PROFILE=<profile-name>` to build and run the created profile.
-- The generated `CustomConfig.h` and `setup.c` are already arranged so they are included by the build rules in this repository.
-
-### Best practices
-
-- Use the interactive tool during development to quickly iterate timeline layouts and task placements.
-- Prefer static allocation for HRT profiles to avoid heap-related indeterminism in production systems.
-- Keep profile names and generated files under `profiles/` so they can be versioned or ignored as you prefer (the repository `.gitignore` contains `profiles/*` by default).
-
-
-## Project description
-This project extends FreeRTOS with a **deterministic, timeline-driven scheduler** designed for real-time systems.
-The standard priority-based FreeRTOS scheduler is replaced by a **major frame / sub-frame structure**.
-
-- The scheduler operates within a **major frame**, with a duration **defined at compile time** (e.g., 100 ms, 1 s).
-- Each major frame is divided into sub-frames, smaller time windows that host groups of tasks
-- Each sub-frame can contain multiple tasks with assigned timing and order.
-
-Each task runs at predefined times in a global schedule, ensuring **predictable real-time** behavior and **repeatability** — without relying on dynamic priority changes.
-
-### The scheduler supports two task classes:
-
-#### 🧱 Hard Real-Time (HRT) tasks
-**Hard Real-Time** tasks are executed in fixed time slots within a specific sub-frame of the major frame.
-
-For each HRT task, the scheduler knows in advance: the sub-frame in which it must execute, the start time, and the end time (deadline).
-An HRT task is spawned exactly at the beginning of its assigned slot and can either:
-- run until completion if it finishes before its deadline, or
-- be forcibly terminated by the scheduler if it exceeds its end time.
-
-**N.B:** HRT tasks are **non-preemptive**, so once started, they cannot be interrupted by other tasks (except by deadline enforcement).
-
-#### 🌿 Soft Real-Time (SRT) tasks
-**Soft Real-Time** tasks are executed during the **idle time left by HRT tasks** inside each sub-frame. Note that they are scheduled in a **fixed, compile-time order** (e.g., Task_X → Task_Y → Task_Z), and can be preempted at any moment by an HRT task.
-
-**N.B:** They are intended to execute best-effort work using the CPU time not consumed by HRT tasks, so there is no guarantee of completion within a major frame.
-
-Task activation, execution order, and timing constraints are defined at compile time, enabling **predictable execution across different major frames**, meaning that at the end of each major frame the scheduler **replays the same timeline**, guaranteeing deterministic repetition. This approach follows the principles of **time-triggered architectures** and is particularly suited for systems where determinism and timing constraints are required.
+---
 
 ## User API Reference
 This section summarizes the APIs exposed to the user to configure and use the custom scheduler. The goal is to keep the interface as close as possible to standard FreeRTOS conventions, while enabling deterministic scheduling through HRT and SRT tasks.
@@ -141,7 +254,7 @@ BaseType_t xTaskSrtCreateStatic(
 ```
 This is the **static version** of ```xTaskSrtCreate()```, allowing the user to provide memory explicitly and avoid dynamic allocation.
 
----
+
 ### 🛠 Utility APIs
 
 ```c
@@ -157,9 +270,11 @@ void vTaskStartScheduler(void);
 void vTaskDelete(TaskHandle_t xTaskToDelete);
 ```
 
+---
+
 ## Scheduler Configuration Macros
 
-This section lists the configuration macros used to enable and tune the timeline-driven scheduler. They control which sub-systems are active (HRT vs SRT), the major/sub-frame topology, memory allocation modes, task stack sizes and priorities, and debug helpers. Many of these macros live in profile-specific headers or in the project's `config/` files and should be set per-profile to reflect the timing and resource needs of your application.
+This section lists the configuration macros used to **enable and tune** the timeline-driven scheduler. They control which sub-systems are active (HRT vs SRT), the major/sub-frame topology, memory allocation modes, task stack sizes and priorities, and debug helpers. Many of these macros live in profile-specific headers or in the project's `config/` files and **should be set per-profile** to reflect the timing and resource needs of your application.
 
 | Macro / Group | Purpose | Example / Typical value | Notes |
 | --- | --- | ---: | --- |
@@ -172,22 +287,11 @@ This section lists the configuration macros used to enable and tune the timeline
 | `configKERNEL_PROVIDED_STATIC_MEMORY` | When enabled, kernel supplies application static memory buffers. | `1` / `0` | If enabled, the scheduler expects user to provide statically allocated control structures; interacts with the static allocation macros below. |
 | `configHRT_TASKS_STACK_SIZE` | Stack size for HRT tasks (words/bytes depending on port). | `configMINIMAL_STACK_SIZE * 2` | Size used when creating HRT tasks (static/dynamic depending on allocation mode). |
 | `configSRT_TASKS_STACK_SIZE` | Stack size for SRT tasks. | `configMINIMAL_STACK_SIZE` | Size used for SRT task creation. |
-| `configHRT_TASKS_PRIORITY` | Default priority for HRT tasks. | `configMAX_PRIORITIES - 1` | HRT tasks should be higher priority than SRT taks. |
-| `configSRT_TASKS_PRIORITY` | Default priority for SRT tasks. | `tskIDLE_PRIORITY + 1` | SRT tasks should be lower priority than HRT tasks. |
+| `configHRT_TASKS_PRIORITY` | Priority assigned internally by the scheduler to all HRT tasks. | `configMAX_PRIORITIES - 1` | HRT tasks should be higher priority than SRT taks. |
+| `configSRT_TASKS_PRIORITY` | Priority assigned internally by the scheduler to all SRT tasks. | `tskIDLE_PRIORITY + 1` | SRT tasks should be lower priority than HRT tasks. |
 | `INCLUDE_vPrintSubframes` | Enable printing of configured subframes (human-readable). | `1` / `0` | Debugging flag — not intended for production builds. |
 | `INCLUDE_vPrintSubframesJson` | Enable printing subframes in JSON format. | `1` / `0` | Useful for automated parsing / tooling during testing. |
 
-### Short description
-
-- Enable flags (`configENABLE_HRT_SCHEDULER`, `configENABLE_SRT_SCHEDULER`): toggle independent scheduler components. You can enable only HRT, only SRT, or both. HRT is for strictly-timed slots; SRT is for background best-effort tasks that use the leftover time inside sub-frames.
-
-- Timeline parameters (`configSUBFRAME_COUNT_PER_MAJOR`, `configSUBFRAME_DURATION`): together they define the major frame. Example: `configSUBFRAME_COUNT_PER_MAJOR = 4` and `configSUBFRAME_DURATION = 25` ms yields a major frame of 100 ms. These are compile-time constants that determine the timing grid used by the scheduler.
-
-- Allocation support (`configSUPPORT_STATIC_ALLOCATION`, `configSUPPORT_DYNAMIC_ALLOCATION`, `configKERNEL_PROVIDED_STATIC_MEMORY`): control whether tasks and internal scheduler structures are allocated statically or dynamically. For safety and predictability in real-time systems, many profiles prefer static allocation. If `configKERNEL_PROVIDED_STATIC_MEMORY` is used, the kernel (or scheduler) expects statically-allocated buffers to be provided by the application/profile and will use the static stack/TCB sizes you configured.
-
-- Stack sizes and priorities (`configHRT_TASKS_STACK_SIZE`, `configSRT_TASKS_STACK_SIZE`, `configHRT_TASKS_PRIORITY`, `configSRT_TASKS_PRIORITY`): define the per-class resource limits and priority bands. HRT tasks should have enough stack and an appropriate priority to ensure they meet their deadlines. Note that this scheduler is timeline-driven and does not change the multilevel priority rules of FreeRTOS — priority choices should still respect your system's interrupt and task priority design.
-
-- Debug flags (`INCLUDE_vPrintSubframes`, `INCLUDE_vPrintSubframesJson`): enable verbose timeline dumps. These are intended for test and debug profiles and should be disabled in production builds for performance and code-size reasons.
 
 ### Practical notes and best practices
 
@@ -195,6 +299,16 @@ This section lists the configuration macros used to enable and tune the timeline
 - Keep SRT tasks low priority and design them to be resumable because they may be preempted frequently by HRT slots.
 - Use the printable timeline (`vPrintMajorSubframes()` or the JSON flag) during development to verify that timeline definitions and task placements match expectations.
 - If you already have files in `profiles/` tracked by Git, `.gitignore` changes will not untrack them automatically.
+
+---
+
+## Best practices
+
+- Use the interactive tool during development to quickly iterate timeline layouts and task placements.
+- Prefer static allocation for HRT profiles to avoid heap-related indeterminism in production systems.
+- Keep profile names and generated files under `profiles/` so they can be versioned or ignored as you prefer (the repository `.gitignore` contains `profiles/*` by default).
+
+---
 
 ## Example Configuration
 
