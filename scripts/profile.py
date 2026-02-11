@@ -176,7 +176,7 @@ def write_setup_c(profile_dir: Path, allocation: str, hrt_tasks: list[dict], srt
                         )
                     else:
                         f.write(
-                            f"    (void)xTaskHrtCreate("
+                            f"    xTaskHrtCreate("
                             f"{t['pxTaskCode']}, \"{c_name}\", {t['pvParameters']}, "
                             f"{t['ulSubframeId']}, {t['ulStartTime']}, {t['ulEndTime']}, "
                             f"&{t['handle_name']}"
@@ -198,7 +198,7 @@ def write_setup_c(profile_dir: Path, allocation: str, hrt_tasks: list[dict], srt
                         )
                     else:
                         f.write(
-                            f"    (void)xTaskSrtCreate("
+                            f"    xTaskSrtCreate("
                             f"{t['pxTaskCode']}, \"{c_name}\", {t['pvParameters']}, "
                             f"{t['ulSubframeId']}, NULL"
                             f");\n"
