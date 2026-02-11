@@ -17,6 +17,7 @@ class Task(Enum):
     START = "start"
     COMPLETE = "complete"
     MISS = "terminate (deadline miss)"
+    OVERFLOW = "terminate (subframe overflow)"
 
 
 class TraceMonitor:
@@ -85,6 +86,8 @@ class TraceMonitor:
                 self.print_trace(timing, name, Task.COMPLETE)
             if event == "MISS":
                 self.print_trace(timing, name, Task.MISS)
+            if event == "OVERFLOW":
+                self.print_trace(timing, name, Task.OVERFLOW)
             if event == "TASK":
                 status = Task.END if ended else Task.START
                 self.print_trace(timing, name, status)
