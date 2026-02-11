@@ -78,7 +78,7 @@ class TraceMonitor:
         timing = int(parts[0])
         event = parts[1].replace("_END", "")
         ended = parts[1].endswith("END")
-        name = "SysTick" if event == "SysTick" else parts[2]
+        name = event if event in ("SysTick", "PendSV") else parts[2]
 
         if self.log_traces:
             if event == "COMPLETE":
@@ -93,11 +93,11 @@ class TraceMonitor:
             if event == "MISS":
                 self.output.append((timing, "MISS", timing))
 
-            if event in ("TASK", "SysTick") and not ended:
+            if event in ("TASK", "SysTick", "PendSV") and not ended:
                 self.active[name] = len(self.output)
                 self.output.append((timing, name, timing))
                 
-            if event in ("TASK", "SysTick") and ended:
+            if event in ("TASK", "SysTick", "PendSV") and ended:
                 index = self.active.pop(name, None)
                 if index is not None:
                     start, _, _ = self.output[index]
@@ -144,8 +144,6 @@ async def main():
     try:
         if "--graph" in sys.argv:
             await monitor.execute_capture(major_limit=MAJORS)
-            for x in monitor.output:
-                print(x)
             monitor.show_graph(splits=MAJORS)
         else:
             await monitor.execute()

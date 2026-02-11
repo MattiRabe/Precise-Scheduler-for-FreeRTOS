@@ -113,22 +113,21 @@ def check_srt_order_and_subframe(traces, task_subframes, subframe_duration_ms, m
     return True
 
 
-# Only checks scheduler overhead without taking into account context switch related time
 def check_scheduler_overhead(traces, task_subframes, subframe_duration_ms, major_limit):
     sf_ticks = TICKS_PER_MS * subframe_duration_ms
     major_ticks = sf_ticks * len(task_subframes)
     total_ticks = major_limit * major_ticks
-    running_ticks = 0
+    overhead_ticks = 0
     for s, name, e in traces:
-        if name != "SysTick":
-            running_ticks += e - s
+        if name in ("SysTick", "PendSV"):
+            overhead_ticks += e - s
     
-    total_overhead = 1 - running_ticks/total_ticks
-    if total_overhead > 0.08:
-        print(f"  {Fore.RED}FAIL{Style.RESET_ALL} - Scheduler overhead is {total_overhead*100:.2f}% of total time")
+    overhead_radio = overhead_ticks/total_ticks
+    if overhead_radio > 0.08:
+        print(f"  {Fore.RED}FAIL{Style.RESET_ALL} - Scheduler overhead is {overhead_radio*100:.2f}% of total time")
         return False
 
-    print(f"  {Fore.GREEN}PASS{Style.RESET_ALL} - Scheduler overhead is {total_overhead*100:.2f}% of total time")
+    print(f"  {Fore.GREEN}PASS{Style.RESET_ALL} - Scheduler overhead is {overhead_radio*100:.2f}% of total time")
     return True
 
 

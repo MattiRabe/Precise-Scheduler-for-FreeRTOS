@@ -15,6 +15,12 @@
 #define traceRETURN_xTaskIncrementTick(_) \
     printf("[TRACE] %08llu SysTick_END\n", ullGetCpuTicks())
 
+#define traceENTER_vTaskSwitchContext() \
+    printf("[TRACE] %08llu PendSV\n", ullGetCpuTicks())
+
+#define traceRETURN_vTaskSwitchContext() \
+    printf("[TRACE] %08llu PendSV_END\n", ullGetCpuTicks())
+
 #define traceENTER_vTaskStartScheduler() \
     printf("[TASKS] %lu ", configSUBFRAME_DURATION); vPrintSubframesJson();
 
