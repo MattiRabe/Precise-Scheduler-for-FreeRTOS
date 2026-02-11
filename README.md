@@ -1,4 +1,4 @@
-# 🕒 Precise Scheduler for FreeRTOS
+# Precise Scheduler for FreeRTOS
 
 ## Overview
 This project extends FreeRTOS with a **deterministic, timeline-driven scheduler** designed for real-time systems.
@@ -6,9 +6,7 @@ This project extends FreeRTOS with a **deterministic, timeline-driven scheduler*
 Instead of relying on the standard priority-based preemptive scheduling model, this scheduler adopts a **time-triggered architecture** based on:
 
 - A **Major Frame**
-
 - A fixed number of **Sub-Frames**
-
 - Predefined execution slots for tasks
 
 At the end of each major frame, the scheduler **replays the same timeline**, guaranteeing deterministic repetition across frames.
@@ -19,77 +17,63 @@ This approach is particularly suited for systems where strict timing constraints
 
 ### Major Frame / Sub-Frame Model
 
-- The scheduler operates within a major frame, whose duration is defined at compile time (e.g., 100 ms, 1 s).
-
-- Each major frame is divided into multiple sub-frames.
-
-- Each sub-frame contains a predefined set of tasks with assigned timing and execution order.
+- The scheduler operates within a major frame, whose duration is defined at compile time (e.g., 100 ms, 1 s)
+- Each major frame is divided into multiple sub-frames
+- Each sub-frame contains a predefined set of tasks with assigned timing and execution order
 
 Task activation, execution order, and timing constraints are defined at compile time, ensuring repeatable and predictable execution.
 
 ## Task Classes
 
-### 🧱 Hard Real-Time (HRT) Tasks
+### Hard Real-Time (HRT) Tasks
 
 HRT tasks are executed in **fixed time slots** inside specific sub-frames.
 
 For each HRT task, the scheduler knows:
-
 - Sub-frame ID
-
 - Start time
-
 - End time (deadline)
 
 Behavior:
 
 - The task is released exactly at **ulStartTime**
-
 - It runs until completion if it finishes before **ulEndTime**
-
 - It is forcibly terminated if it exceeds its deadline
 
 Note: HRT tasks are non-preemptive once started (except for deadline enforcement).
 
-### 🌿 Soft Real-Time (SRT) Tasks
+### Soft Real-Time (SRT) Tasks
 
 SRT tasks execute during the **idle time left by HRT tasks** inside sub-frames.
 
 Characteristics:
 
 - Scheduled in fixed compile-time order (e.g., Task_X → Task_Y → Task_Z)
-
 - Preemptible by HRT tasks at any time
-
 - Best-effort execution (no deadline guarantees)
 
 ---
 
 ## Profiles & Configuration Model 
 
+The build system allows the user to define **profiles** providing a runtime configuration for the scheduler. Profiles define:
 
-### What is a Profile?
-
-A **profile** is a runtime configuration for the timeline-driven scheduler. It defines:
-
-- The **major frame** and its **sub-frame topology** (count and duration),
-- The **allocation type** (static or dynamic) for tasks and internal scheduler structures,
-- The set of **Hard Real-Time (HRT)** and **Soft Real-Time (SRT)** tasks with their execution parameters (sub-frame, start/end times, function pointer, task name).
+- The **major frame** and its **sub-frame topology** (count and duration)
+- The **allocation type** (static or dynamic) for tasks and internal scheduler structures
+- The set of **Hard Real-Time (HRT)** and **Soft Real-Time (SRT)** tasks with their execution parameters (sub-frame, start/end times, function pointer, task name)
 
 Profiles are stored under `profiles/<profile-name>/` and contain at least:
 
-- `CustomConfig.h` — profile-specific macros for sub-frame timing, allocation flags, and other settings,
-- `setup.c` — C source file that instantiates tasks according to the chosen allocation strategy.
+- `CustomConfig.h` — profile-specific macros for sub-frame timing, allocation flags, and other settings
+- `setup.c` — C source file that instantiates tasks according to the chosen allocation strategy
 
 Profiles allow you to quickly switch between different scheduler configurations **without changing source code**.
 
-### Integration with the build system
+### Profile build system
 
-- Generated profiles are placed under `profiles/<profile-name>/` and automatically included in the Makefile build rules.
-
-- Using `make run PROFILE=<profile-name>` ensures that both `CustomConfig.h` and `setup.c` from the selected profile are compiled and executed.
-
-- This workflow allows iterative profile development: you can adjust HRT/SRT tasks, timeline parameters, or allocation strategies and immediately test or trace the resulting schedule.
+- User generated profiles are placed under `profiles/<profile-name>/` and automatically included in the Makefile build rules.
+- Using `make run PROFILE=<profile-name>` ensures that both `CustomConfig.h` and `setup.c` from the selected profile are compiled and executed
+- This workflow allows iterative profile development: you can adjust HRT/SRT tasks, timeline parameters, or allocation strategies and immediately test or trace the resulting schedule
 
 
 ### Creating a Profile (Interactive Tool)
@@ -98,20 +82,15 @@ You can create a new scheduler profile using the interactive Python configurator
 
 ```bash
 make profile
-# or
-python3 scripts/profile.py
 ```
 
 The script will guide you through:
 
 - Selecting allocation type (Static or Dynamic)
-
 - the major frame sub-frame topology
-
 - Adding HRT and SRT tasks with their parameters
 
-
-When you choose **Save and exit**, a new profile folder is automatically created under `profiles/` (e.g., `python-profile0`).
+When you choose **Save and exit**, you will be prompted to select a profile name, and a new folder with that name will be created under `profiles/`.
 
 
 ### Running a Profile
@@ -262,7 +241,7 @@ void vPrintMajorSubframes(void);
 ```
 This API prints the configured major frame, sub-frames, and associated HRT tasks. It is useful for debugging and verifying the correctness of the timeline configuration.
 
-### 🔁 Standard FreeRTOS APIs (Unmodified)
+### Standard FreeRTOS APIs (Unmodified)
 The following APIs **have not been modified** but are required to run the system correctly:
 
 ```c
@@ -304,9 +283,9 @@ This section lists the configuration macros used to **enable and tune** the time
 
 ## Best practices
 
-- Use the interactive tool during development to quickly iterate timeline layouts and task placements.
-- Prefer static allocation for HRT profiles to avoid heap-related indeterminism in production systems.
-- Keep profile names and generated files under `profiles/` so they can be versioned or ignored as you prefer (the repository `.gitignore` contains `profiles/*` by default).
+- Use the interactive tool during development to quickly iterate timeline layouts and task placements
+- Prefer static allocation for HRT profiles to avoid heap-related indeterminism in production systems
+- Keep profile names and generated files under `profiles/` so they can be versioned or ignored as you prefer (the repository `.gitignore` contains `profiles/*` by default)
 
 ---
 
@@ -316,17 +295,17 @@ This section lists the configuration macros used to **enable and tune** the time
 void PROFILE_setup(void)
 {
     /* HRT tasks */
-    xTaskHrtCreate(prvHrtControlTask, "HRT_Control", NULL, 0, 0, 3, NULL);
-    xTaskHrtCreate(prvHrtActuatorTask, "HRT_Actuator", NULL, 0, 7, 10, NULL);
+    xTaskHrtCreate(controlTask, "HRT_Control", NULL, 0, 0, 3, NULL);
+    xTaskHrtCreate(actuatorTask, "HRT_Actuator", NULL, 0, 7, 10, NULL);
     
     /* SRT tasks */
-    xTaskSrtCreate(prvSrtBackgroundTask, "SRT-background", NULL, 0, NULL);
+    xTaskSrtCreate(backgroundTask, "SRT-background", NULL, 0, NULL);
 
     vPrintMajorSubframes();
 }
 ```
 
-### 📤 Example Output
+Output obtained from `make trace`: 
 
 ```text
 === Subframe 0 ===
@@ -336,21 +315,22 @@ HRT[1]: HRT_Actuator | Start: 7 | End: 10
 SRT count: 1
 SRT[0]: SRT-background
 
-[ 0 ] HRT_Control START
-[ 2 ] HRT_Control END
-[ 2 ] SRT-background START
-[ 7 ] HRT_Actuator START
-[ 8 ] HRT_Actuator END
-[ 10 ] HRT_Control START
-Deadline miss!
-[ 13 ] SRT-background START
-[ 17 ] HRT_Actuator START
-Deadline miss!
-[ 20 ] HRT_Control START
-[ 22 ] HRT_Control END
-[ 22 ] SRT-background START
-[ 27 ] HRT_Actuator START
-[ 27 ] HRT_Actuator END
+[     0.000 ms ] HRT_Control start
+[     2.230 ms ] HRT_Control complete
+[     2.236 ms ] SRT-background start
+[     3.481 ms ] SRT-background complete
+[     3.487 ms ] IDLE start
+[     7.005 ms ] IDLE pause
+[     7.006 ms ] HRT_Actuator start
+[    10.001 ms ] HRT_Actuator terminate (deadline miss)
+[    10.009 ms ] HRT_Control start
+[    13.001 ms ] HRT_Control terminate (deadline miss)
+[    13.008 ms ] SRT-background start
+[    17.005 ms ] SRT-background pause
+[    17.007 ms ] HRT_Actuator start
+[    17.493 ms ] HRT_Actuator complete
+[    17.498 ms ] SRT-background start
+[    20.002 ms ] SRT-background terminate (deadline miss)
 ```
 
 ## Support

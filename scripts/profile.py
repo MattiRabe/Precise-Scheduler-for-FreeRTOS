@@ -157,7 +157,7 @@ def write_setup_c(profile_dir: Path, allocation: str, hrt_tasks: list[dict], srt
                 f.write(f"void {func}(void *pvParameters);\n")
     
         f.write("\n")
-        f.write("void setup_tasks(void)\n{\n")
+        f.write("void PROFILE_setup(void)\n{\n")
 
         if not hrt_tasks and not srt_tasks:
             f.write("    // No tasks configured.\n")
