@@ -18,7 +18,10 @@ def print_info(msg):
     print(Fore.CYAN + msg + Style.RESET_ALL)
 
 def find_profiles_dir() -> Path:
-    p = Path(__file__).resolve().parent
+    start = Path(__file__).resolve().parent
+
+    # 1) First: try to find an existing "profiles" folder in parents
+    p = start
     while True:
         candidate = p / "profiles"
         if candidate.is_dir():
@@ -27,8 +30,21 @@ def find_profiles_dir() -> Path:
             break
         p = p.parent
 
+    # 2) Not found: create it under the project root (= parent of "scripts" dir)
+    p = start
+    while True:
+        if p.name == "scripts":
+            project_root = p.parent
+            profiles_dir = project_root / "profiles"
+            profiles_dir.mkdir(parents=True, exist_ok=True)
+            return profiles_dir
+        if p.parent == p:
+            break
+        p = p.parent
+
     raise FileNotFoundError(
-        "Could not find 'profiles' directory in any parent directories."
+        "Could not find an existing 'profiles' folder, and could not locate project root "
+        "(expected this script to be under a 'scripts/' directory)."
     )
 
 def get_next_profile_dir(profiles_dir: Path) -> Path:
