@@ -48,5 +48,5 @@ void PROFILE_setup(void)
         return;
     }
 
-    vPrintMajorSubframes();
+    vPrintSubframes();
 }

@@ -38,6 +38,9 @@
 #define configHRT_TASKS_PRIORITY 7
 #define configSRT_TASKS_PRIORITY 5
 
+#define INCLUDE_vPrintSubframes 1
+#define INCLUDE_vPrintSubframesJson 1
+
 /*-----------------------------------------------------------
 * Application specific definitions.
 *

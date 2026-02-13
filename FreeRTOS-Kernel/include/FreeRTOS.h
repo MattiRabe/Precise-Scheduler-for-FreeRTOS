@@ -2682,6 +2682,28 @@
     #define traceRETURN_xCoRoutineRemoveFromEventList( xReturn )
 #endif
 
+// ==========[ REALTIME TASKS ADDITIONAL PART ]=========== //
+#if configENABLE_SRT_SCHEDULER || configENABLE_HRT_SCHEDULER
+
+#ifndef traceTASK_HRT_DEADLINE_MISS
+    #define traceTASK_HRT_DEADLINE_MISS(pxTask)
+#endif
+
+#ifndef traceTASK_SRT_OVERFLOW
+    #define traceTASK_SRT_OVERFLOW(pxTask)
+#endif
+
+#ifndef traceTASK_HRT_COMPLETE
+    #define traceTASK_HRT_COMPLETE(pxTask)
+#endif
+
+#ifndef traceTASK_SRT_COMPLETE
+    #define traceTASK_SRT_COMPLETE(pxTask)
+#endif
+
+#endif
+// ========================================================= //
+
 #ifndef configGENERATE_RUN_TIME_STATS
     #define configGENERATE_RUN_TIME_STATS    0
 #endif

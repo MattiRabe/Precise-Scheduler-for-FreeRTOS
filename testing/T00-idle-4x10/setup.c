@@ -8,5 +8,5 @@
 void PROFILE_setup(void)
 {
     /* No tasks */
-    vPrintMajorSubframes();
+    vPrintSubframes();
 }

@@ -15,5 +15,5 @@ void PROFILE_setup(void)
     xTaskSrtCreate(prvSrtTaskSimulateWork,"SRT_C2", NULL, 2, NULL);
     xTaskSrtCreate(prvSrtTaskSimulateWork,"SRT_C3", NULL, 2, NULL);
 
-    vPrintMajorSubframes();
+    vPrintSubframes();
 }

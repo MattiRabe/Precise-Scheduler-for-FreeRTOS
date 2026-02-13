@@ -28,5 +28,5 @@ void PROFILE_setup(void)
         printf("[FAIL] HRT create with start time < end time\n");
     }
 
-    vPrintMajorSubframes();
+    vPrintSubframes();
 }

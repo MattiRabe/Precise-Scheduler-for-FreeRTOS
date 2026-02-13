@@ -218,14 +218,14 @@ This is the **static version** of ```xTaskSrtCreate()```, allowing the user to p
 ---
 
 ```c
-void vPrintMajorSubframes(void);
+void vPrintSubframes(void);
 ```
 This API prints the configured major frame, subframes, and associated HRT/SRT tasks. It is useful for debugging and verifying the correctness of the timeline configuration.
 
 ---
 
 ```c
-void vPrintMajorSubframesJson(void);
+void vPrintSubframesJson(void);
 ```
 This API prints the configured major frame, subframes, and associated HRT/SRT tasks in JSON format.
 
@@ -259,7 +259,7 @@ This section lists the configuration macros used to **enable and tune** the time
 
 ## Best practices and Suggestions
 
-- Use the printable timeline (`vPrintMajorSubframes()` or the JSON flag) during development to verify that timeline definitions and task placements match expectations
+- Use the printable timeline (`vPrintSubframes()` or the JSON flag) during development to verify that timeline definitions and task placements match expectations
 - Prefer static allocation if there is no real need to include heap allocation functionality
 - Keep profile names and generated files under `profiles/` so they can be run with the corresponding `make` commands
 
@@ -285,7 +285,7 @@ void PROFILE_setup(void)
     /* SRT tasks */
     xTaskSrtCreate(backgroundTask, "SRT-background", NULL, 0, NULL);
 
-    vPrintMajorSubframes();
+    vPrintSubframes();
 }
 ```
 

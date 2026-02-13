@@ -17,7 +17,7 @@ make trace TEST=XX
 ```
 
 - **NOTE #1**: To run a test, simply write the two-digit number (XX) representing the test itself; it is not necessary to write the full name of the test subfolder.
-- **NOTE #2**: A useful check after start is to look at the `vPrintMajorSubframes()` output printed at startup — it shows the major/subframe layout and task placements. Deadline misses are reported through the scheduler trace hooks. Then the GANTT chart will automatically appear to confirm that the scheduler is working correctly.
+- **NOTE #2**: A useful check after start is to look at the `vPrintSubframes()` output printed at startup — it shows the major/subframe layout and task placements. Deadline misses are reported through the scheduler trace hooks. Then the GANTT chart will automatically appear to confirm that the scheduler is working correctly.
 
 ## Legend
 
@@ -30,7 +30,7 @@ make trace TEST=XX
 ### T00-idle
 - Purpose: sanity / bootstrap test.
 - Scenario: no tasks are created; verifies scheduler initialization with empty workload.
-- What to verify: scheduler starts and `vPrintMajorSubframes()` prints an empty major/subframe layout (no tasks assigned).
+- What to verify: scheduler starts and `vPrintSubframes()` prints an empty major/subframe layout (no tasks assigned).
 
 ### T01-hrt_single-4x10
 - Purpose: minimal HRT case.
@@ -128,7 +128,7 @@ make trace TEST=XX
 - What to verify: scheduler detects and correctly handles invalid HRT window configurations, either by rejecting the task or by not scheduling it, without affecting system stability.
 
 ## What to look for when you run a test
-- `vPrintMajorSubframes()` output — confirms your intended timeline and task placements.
+- `vPrintSubframes()` output — confirms your intended timeline and task placements.
 - Task log prints like `[ <tick> ] <task-name> START/END` — verify start times and completion behaviour.
 - Trace showing deadline misses (the scheduler calls `traceTASK_DEADLINE_MISS`) and the subsequent forced termination for HRT tasks that overrun.
 - For restart tests: after a task is terminated at a deadline, verify the next scheduled instance restarts at its assigned window.

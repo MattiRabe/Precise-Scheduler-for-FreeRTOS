@@ -25,7 +25,6 @@
  * https://github.com/FreeRTOS
  *
  */
-#include "printf/printf.h"
 
 /* Standard includes. */
 #include <stdlib.h>
@@ -37,6 +36,8 @@
 #define MPU_WRAPPERS_INCLUDED_FROM_API_FILE
 
 #define TASK_PRIVATE_H
+typedef struct xHRT_TASK HRTTask_t;
+typedef struct xSRT_TASK SRTTask_t;
 
 /* FreeRTOS includes. */
 #include "FreeRTOS.h"
@@ -471,11 +472,14 @@ typedef tskTCB TCB_t;
     #define pxCurrentTCB    xTaskGetCurrentTaskHandle()
 #endif
 
-/* ============== START ADDITIONAL PART :1 ============== */
+// ==========[ REALTIME TASKS ADDITIONAL PART ]=========== //
+// Static data and HRT/SRT structs with TCB_t instead of StaticTask_t
+// StaticTask_t has the memory layout of TCB_t but with opaque fields
+// TCB_t allows to avoid type casting but it is not available in task.h
 
-#if configENABLE_HRT_SCHEDULER // HRT STATIC DATA:
-
-struct xHRT_TASK
+#if configENABLE_SRT_SCHEDULER || configENABLE_HRT_SCHEDULER
+#if configENABLE_HRT_SCHEDULER
+typedef struct xHRT_TASK 
 {
     TCB_t xTCB;
 
@@ -485,20 +489,18 @@ struct xHRT_TASK
     uint32_t ulEndTime;
 
     struct xHRT_TASK* pxNext;
-};
+} HRTTask_t;
 
 PRIVILEGED_DATA static HRTTask_t* pxWaitingHRT;
 PRIVILEGED_DATA static HRTTask_t* pxCurrentHRT;
 
 PRIVILEGED_DATA static HRTTask_t* pxResetHRT;
 
-PRIVILEGED_DATA static StackType_t *pxHrtStack;
 PRIVILEGED_DATA static uint32_t ulHrtStackSize;
 #endif
 
-#if configENABLE_SRT_SCHEDULER // SRT STATIC DATA:
-
-struct xSRT_TASK
+#if configENABLE_SRT_SCHEDULER
+typedef struct xSRT_TASK
 {
     TCB_t xTCB;
 
@@ -507,29 +509,12 @@ struct xSRT_TASK
 
     struct xSRT_TASK* pxNext;   // added for singly linked list to next xSRT_TASK
 
-};
+} SRTTask_t;
 
 PRIVILEGED_DATA static SRTTask_t* pxResetSRT;
 PRIVILEGED_DATA static SRTTask_t* pxCurrentSRT;
 
-PRIVILEGED_DATA static StackType_t *pxSrtStack;
 PRIVILEGED_DATA static uint32_t ulSrtStackSize;
-#endif
-
-#ifndef traceTASK_HRT_DEADLINE_MISS
-#define traceTASK_HRT_DEADLINE_MISS(pxTask) do { } while (0)
-#endif
-
-#ifndef traceTASK_SRT_OVERFLOW
-#define traceTASK_SRT_OVERFLOW(pxTask) do { } while (0)
-#endif
-
-#ifndef traceTASK_HRT_COMPLETE
-#define traceTASK_HRT_COMPLETE(pxTask) do { } while (0)
-#endif
-
-#ifndef traceTASK_SRT_COMPLETE
-#define traceTASK_SRT_COMPLETE(pxTask) do { } while (0)
 #endif
 
 // Private headers:
@@ -572,9 +557,7 @@ void prvInitialiseNewSrtTask(
 }
 #endif
 
-
 /* Struct to iterate and insert sorted tasks inside subframes */
-#if configENABLE_SRT_SCHEDULER || configENABLE_HRT_SCHEDULER
 typedef struct xSUBFRAME {
     #if configENABLE_HRT_SCHEDULER
     HRTTask_t * pxFirstHrtTask;
@@ -589,7 +572,7 @@ typedef struct xSUBFRAME {
 
 PRIVILEGED_DATA static Subframe_t axMajorSubframes[configSUBFRAME_COUNT_PER_MAJOR];
 #endif
-/* ============== END ADDITIONAL PART ============== */
+// ========================================================= //
 
 /* Lists for ready and blocked tasks. --------------------
  * xDelayedTaskList1 and xDelayedTaskList2 could be moved to function scope but
@@ -2339,6 +2322,9 @@ static void prvInitialiseNewTask( TaskFunction_t pxTaskCode,
 
 #endif /* #if ( ( configUSE_TRACE_FACILITY == 1 ) && ( configUSE_STATS_FORMATTING_FUNCTIONS > 0 ) ) */
 /*-----------------------------------------------------------*/
+
+// ==========[ REALTIME TASKS ADDITIONAL PART ]=========== //
+
 #if configENABLE_HRT_SCHEDULER
 void prvInitHrtTask(void* pvTask) {
     HRTTask_t* pxTask = (HRTTask_t*) pvTask;
@@ -2393,6 +2379,8 @@ void prvTerminateTask(TCB_t* pxTCB) // copied from vTaskDelete error if we got m
     // Never reset the next expected unblock time (waiting state not supported)
 }
 #endif
+
+// ========================================================= //
 
 #if ( INCLUDE_vTaskDelete == 1 )
 
@@ -3878,12 +3866,13 @@ void vTaskStartScheduler( void )
 
     traceENTER_vTaskStartScheduler();
 
-    /* ============== START ADDITIONAL PART :4 ============== */
+    // ==========[ REALTIME TASKS ADDITIONAL PART ]=========== //
     #if configENABLE_SRT_SCHEDULER || configENABLE_HRT_SCHEDULER
     Subframe_t* pxFirstSubframe = &axMajorSubframes[0];
     #endif
 
     #if configENABLE_HRT_SCHEDULER
+    StackType_t *pxHrtStack;
     vApplicationGetHrtStackMemory(&pxHrtStack, &ulHrtStackSize);
 
     for (int i = 0; i < configSUBFRAME_COUNT_PER_MAJOR; i++) {
@@ -3905,6 +3894,7 @@ void vTaskStartScheduler( void )
     #endif
 
     #if configENABLE_SRT_SCHEDULER
+    StackType_t *pxSrtStack;
     vApplicationGetSrtStackMemory(&pxSrtStack, &ulSrtStackSize);
     
     for (int i = 0; i < configSUBFRAME_COUNT_PER_MAJOR; i++) {
@@ -3922,7 +3912,7 @@ void vTaskStartScheduler( void )
     }
     #endif
 
-    /* ================ END ADDITIONAL PART ================= */
+    // ========================================================= //
 
 
     #if ( configUSE_CORE_AFFINITY == 1 ) && ( configNUMBER_OF_CORES > 1 )
@@ -5203,7 +5193,7 @@ BaseType_t xTaskIncrementTick( void )
         #endif
     }
 
-    /* ============== START ADDITIONAL PART :2 ============== */
+    // ==========[ REALTIME TASKS ADDITIONAL PART ]=========== //
     #if configENABLE_SRT_SCHEDULER || configENABLE_HRT_SCHEDULER
 
     TickType_t xSubframeNumber = xTickCount / configSUBFRAME_DURATION;
@@ -5405,6 +5395,8 @@ BaseType_t xTaskIncrementTick( void )
     void vTaskSwitchContext( void )
     {
         traceENTER_vTaskSwitchContext();
+
+        // ==========[ REALTIME TASKS ADDITIONAL PART ]=========== //
         #if configENABLE_SRT_SCHEDULER
         if(&pxCurrentSRT->xTCB == pxCurrentTCB && xTaskIsTerminated(pxCurrentTCB)){
             pxCurrentSRT = pxCurrentSRT->pxNext;
@@ -5414,7 +5406,7 @@ BaseType_t xTaskIncrementTick( void )
             }
         }
         #endif
-
+        // ========================================================= //
 
 
         if( uxSchedulerSuspended != ( UBaseType_t ) 0U )
@@ -5495,8 +5487,8 @@ BaseType_t xTaskIncrementTick( void )
             #endif
         }
 
-        /* ============== START ADDITIONAL PART :5 ============== */
-        // Hrt and Srt task's stack will be reset when new job is selected to run
+        // ==========[ REALTIME TASKS ADDITIONAL PART ]=========== //
+        // HRT and SRT task stacks must be reset when new job is selected to run
     
         portENTER_CRITICAL();
 
@@ -5516,7 +5508,7 @@ BaseType_t xTaskIncrementTick( void )
 
         portEXIT_CRITICAL();
         
-        /* ================= END ADDITIONAL PART ================= */
+        // ========================================================= //
 
         traceRETURN_vTaskSwitchContext();
     }
@@ -9067,7 +9059,7 @@ static void prvAddCurrentTaskToDelayedList( TickType_t xTicksToWait,
 #endif /* if ( configINCLUDE_FREERTOS_TASK_C_ADDITIONS_H == 1 ) */
 /*-----------------------------------------------------------*/
 
-/* ============== START ADDITIONAL PART :6 ============== */
+// ==========[ REALTIME TASKS ADDITIONAL PART ]=========== //
 #if (configKERNEL_PROVIDED_STATIC_MEMORY == 1)
 #if (configENABLE_HRT_SCHEDULER == 1)
 void vApplicationGetHrtStackMemory(StackType_t **ppxStackBuffer, uint32_t *pulStackSize) {
@@ -9085,7 +9077,7 @@ void vApplicationGetSrtStackMemory(StackType_t **ppxStackBuffer, uint32_t *pulSt
 }
 #endif /* if (configENABLE_SRT_SCHEDULER == 1) */
 #endif /* if (configKERNEL_PROVIDED_STATIC_MEMORY == 1) */
-/* ================ END ADDITIONAL PART ================= */
+// ========================================================= //
 
 
 #if ( ( configSUPPORT_STATIC_ALLOCATION == 1 ) && ( configKERNEL_PROVIDED_STATIC_MEMORY == 1 ) && ( portUSING_MPU_WRAPPERS == 0 ) )
@@ -9212,7 +9204,13 @@ void vTaskResetState( void )
 /*-----------------------------------------------------------*/
 
 
-/* ============== START ADDITIONAL PART :3 ============== */
+// ==========[ REALTIME TASKS ADDITIONAL PART ]=========== //
+// Public task creation functions and optioanl printing functions
+
+// prvCreateStaticNoAddToReady, prvResetTaskStack (if HRT or SRT)
+// prvCreateSrtTask, xTaskSrtCreate, xTaskSrtCreateStatic (if SRT)
+// prvCreateHrtTask, xTaskHrtCreate, xTaskHrtCreateStatic (if HRT)
+// vPrintSubframes, vPrintSubframesJson (if included)
 
 #if configENABLE_SRT_SCHEDULER || configENABLE_HRT_SCHEDULER
 void prvCreateStaticNoAddToReady(const char* pcName, TCB_t* pxTCB, UBaseType_t uxPriority) {
@@ -9231,6 +9229,8 @@ void prvCreateStaticNoAddToReady(const char* pcName, TCB_t* pxTCB, UBaseType_t u
 
 void prvResetTaskStack(TCB_t* pxTCB, uint32_t ulStackSize, TaskFunction_t pxTaskCode, void* pvParameters) {
     // The following code was adapted from task creation to reset tasks each round.
+    // pxTopOfStack is updated with the value of stack pointer when taks is switch out
+    // the following (extremely fast) code recomputes its original value to reset a task
 
     #if ( portSTACK_GROWTH < 0 )
     StackType_t * pxTopOfStack = &( pxTCB->pxStack[ ulStackSize - 1 ] );
@@ -9248,7 +9248,6 @@ void prvResetTaskStack(TCB_t* pxTCB, uint32_t ulStackSize, TaskFunction_t pxTask
 
     pxTCB->pxTopOfStack = pxPortInitialiseStack(pxTopOfStack, pxTaskCode, pvParameters);
 }
-#endif
 
 #if configENABLE_SRT_SCHEDULER
 BaseType_t prvCreateSrtTask(
@@ -9308,14 +9307,14 @@ BaseType_t xTaskSrtCreate(
 
 #if configENABLE_HRT_SCHEDULER
 BaseType_t prvCreateHrtTask(
-                            TaskFunction_t pxTaskCode,
-                            const char* const pcName,
-                            void* pvParameters,
-                            uint32_t ulSubframeId,
-                            uint32_t ulStartTime,
-                            uint32_t ulEndTime,
-                            HRTTask_t* const pxTaskBuffer,
-                            HRTHandle_t* pxTaskReturn
+    TaskFunction_t pxTaskCode,
+    const char* const pcName,
+    void* pvParameters,
+    uint32_t ulSubframeId,
+    uint32_t ulStartTime,
+    uint32_t ulEndTime,
+    HRTTask_t* const pxTaskBuffer,
+    HRTHandle_t* pxTaskReturn
 ) {
     if( ulSubframeId >= configSUBFRAME_COUNT_PER_MAJOR ) return pdFALSE;
     Subframe_t* xSubframe = &(axMajorSubframes[ ulSubframeId ]);
@@ -9383,11 +9382,13 @@ BaseType_t xTaskHrtCreate(
 }
 #endif
 
-#if configENABLE_SRT_SCHEDULER || configENABLE_HRT_SCHEDULER
-void vPrintMajorSubframes(void)
-{
-    for (uint32_t i = 0; i < configSUBFRAME_COUNT_PER_MAJOR; i++)
-    {
+#if INCLUDE_vPrintSubframes || INCLUDE_vPrintSubframes
+int printf(const char *restrict, ...);
+#endif
+
+#if INCLUDE_vPrintSubframes
+void vPrintSubframes(void) {
+    for (uint32_t i = 0; i < configSUBFRAME_COUNT_PER_MAJOR; i++) {
         Subframe_t *pxSubframe = &axMajorSubframes[i];
 
         printf("\n=== Subframe %lu ===\n", i);
@@ -9397,8 +9398,7 @@ void vPrintMajorSubframes(void)
         HRTTask_t *pxHrt = pxSubframe->pxFirstHrtTask;
         uint32_t hrtIndex = 0;
 
-        while (pxHrt != NULL)
-        {
+        while (pxHrt != NULL) {
             printf("  HRT[%lu]: %s | Start: %lu | End: %lu\n",
                    hrtIndex,
                    pcTaskGetName(&pxHrt->xTCB),
@@ -9416,8 +9416,7 @@ void vPrintMajorSubframes(void)
         SRTTask_t *pxSrt = pxSubframe->pxFirstSrtTask;
         uint32_t srtIndex = 0;
 
-        while (pxSrt != NULL)
-        {
+        while (pxSrt != NULL) {
             printf("  SRT[%lu]: %s\n",
                    (unsigned long)srtIndex,
                    pcTaskGetName(&pxSrt->xTCB));
@@ -9429,12 +9428,12 @@ void vPrintMajorSubframes(void)
         #endif
     }
 }
+#endif
 
 #if INCLUDE_vPrintSubframesJson
 void vPrintSubframesJson(void) {
     printf("[");
     for (uint32_t i = 0; i < configSUBFRAME_COUNT_PER_MAJOR; i++) {
-        
         if (i) printf(",");
         printf("{\"HRT\":[");
         
@@ -9465,5 +9464,4 @@ void vPrintSubframesJson(void) {
 #endif
 
 #endif
-
-/* ============== END ADDITIONAL PART :3 ============== */
+// ========================================================= //

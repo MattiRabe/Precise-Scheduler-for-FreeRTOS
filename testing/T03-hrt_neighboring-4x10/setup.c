@@ -16,5 +16,5 @@ void PROFILE_setup(void)
     xTaskHrtCreate(prvHrtTaskSimulateWork, "HRT_3-1", NULL, 3, 0, 5, NULL);
     xTaskHrtCreate(prvHrtTaskSimulateWork, "HRT_3-2", NULL, 3, 5, 10, NULL);
 
-    vPrintMajorSubframes();
+    vPrintSubframes();
 }

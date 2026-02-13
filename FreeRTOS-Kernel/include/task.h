@@ -3787,11 +3787,14 @@ void vTaskInternalSetTimeOutState( TimeOut_t * const pxTimeOut ) PRIVILEGED_FUNC
 
 
 
-/* ============== START ADDITIONAL PART ============== */
+// ==========[ REALTIME TASKS ADDITIONAL PART ]=========== //
+// declare public user function signatures based on configuration
+// HRT/SRT task TCB structs are not defined if including in tasks.c
 
+#if configENABLE_SRT_SCHEDULER || configENABLE_HRT_SCHEDULER
 #if configENABLE_HRT_SCHEDULER 
 #ifndef TASK_PRIVATE_H
-struct xHRT_TASK
+typedef struct xHRT_TASK
 {
     StaticTask_t xTCB;          // to not require malloc or the user to provide input for memory allocation
 
@@ -3801,13 +3804,10 @@ struct xHRT_TASK
     uint32_t ulEndTime;
 
     struct xHRT_TASK* pxNext;   // added to singly linked list to next xHRT_TASK
-
-};
+} HRTTask_t;
 #endif
 
-typedef struct xHRT_TASK HRTTask_t;
-
-typedef const struct xHRT_TASK* HRTHandle_t;
+typedef const HRTTask_t* HRTHandle_t;
 
 BaseType_t xTaskHrtCreate(
                             TaskFunction_t pxTaskCode,
@@ -3834,7 +3834,7 @@ void vApplicationGetHrtStackMemory(StackType_t **ppxStack, uint32_t *pulStackSiz
 
 #if configENABLE_SRT_SCHEDULER 
 #ifndef TASK_PRIVATE_H
-struct xSRT_TASK
+typedef struct xSRT_TASK
 {
     StaticTask_t xTCB;          // to not require malloc or the user to provide input for memory allocation
 
@@ -3842,13 +3842,10 @@ struct xSRT_TASK
     void* pvParameters;
 
     struct xSRT_TASK* pxNext;   // added to singly linked list to next xSRT_TASK
-
-};
+} SRTTask_t;
 #endif
 
-typedef struct xSRT_TASK SRTTask_t;
-
-typedef const SRTTask_t* SRTHandle_t;
+typedef const struct xSRT_TASK* SRTHandle_t;
 
 BaseType_t xTaskSrtCreate(
                             TaskFunction_t pxTaskCode,
@@ -3868,17 +3865,16 @@ SRTHandle_t xTaskSrtCreateStatic(
 
 void vApplicationGetSrtStackMemory(StackType_t **ppxStack, uint32_t *pulStackSize);
 #endif
-/* Define function prototypes */
 
-#if configENABLE_SRT_SCHEDULER || configENABLE_HRT_SCHEDULER
-void vPrintMajorSubframes(void);
+#if INCLUDE_vPrintSubframes
+void vPrintSubframes(void);
+#endif
 
 #if INCLUDE_vPrintSubframesJson
 void vPrintSubframesJson(void);
 #endif
 #endif
-
-/* ============== END ADDITIONAL PART ============== */
+// ========================================================= //
 
 
 
