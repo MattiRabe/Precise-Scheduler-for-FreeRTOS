@@ -292,7 +292,7 @@ def add_HRT_task(hrt_tasks: list[dict], allocation: str, subframe_count_per_majo
         print_error("\n End time must be greater than start time. \n")
         return
     if ulEndTime > subframe_duration_ms:
-        print_error(f"\n End time must be less than or equal to subframe duration ({subframe_duration_ms} ms). \n")
+        print_error(f"\n End time must be less than subframe duration ({subframe_duration_ms} ms). \n")
         return
     if ulSubframeId >= subframe_count_per_major:
         print_error(f"\n Subframe ID must be less than subframe count per major ({subframe_count_per_major}). \n")
