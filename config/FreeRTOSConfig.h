@@ -27,6 +27,7 @@
 #ifndef FREERTOS_CONFIG_H
 #define FREERTOS_CONFIG_H
 
+#include "printf/printf.h"
 #include <CustomConfig.h>
 
 #define configENABLE_SRT_SCHEDULER 1

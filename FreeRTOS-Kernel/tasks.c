@@ -9382,10 +9382,6 @@ BaseType_t xTaskHrtCreate(
 }
 #endif
 
-#if INCLUDE_vPrintSubframes || INCLUDE_vPrintSubframes
-int printf(const char *restrict, ...);
-#endif
-
 #if INCLUDE_vPrintSubframes
 void vPrintSubframes(void) {
     for (uint32_t i = 0; i < configSUBFRAME_COUNT_PER_MAJOR; i++) {
