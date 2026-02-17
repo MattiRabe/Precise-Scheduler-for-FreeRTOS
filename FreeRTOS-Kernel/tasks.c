@@ -9215,9 +9215,7 @@ void vTaskResetState( void )
 #if configENABLE_SRT_SCHEDULER || configENABLE_HRT_SCHEDULER
 void prvCreateStaticNoAddToReady(const char* pcName, TCB_t* pxTCB, UBaseType_t uxPriority) {
     // xTaskCreateStatic -> prvCreateStaticTask -> prvInitialiseNewTask
-    // - xTaskCreateStatic performs add to ready queue
-    // - prvCreateStaticTask (weirdly) sets the pxStack inside the TCB
-    // - prvInitialiseNewTask still performs useless stack initialisation
+    ( void ) memset( ( void * ) pxTCB, 0x00, sizeof( TCB_t ));
 
     #if ( tskSTATIC_AND_DYNAMIC_ALLOCATION_POSSIBLE != 0 )
     pxTCB->ucStaticallyAllocated = tskSTATICALLY_ALLOCATED_STACK_AND_TCB;
