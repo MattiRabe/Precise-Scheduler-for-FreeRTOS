@@ -202,7 +202,7 @@ This API creates a **Soft Real-Time** task that executes during the idle time le
 
 ---
 
-```
+```c
 BaseType_t xTaskSrtCreateStatic(
     TaskFunction_t pxTaskCode,
     const char *pcName,
